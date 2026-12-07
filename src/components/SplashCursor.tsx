@@ -868,14 +868,34 @@ export default function SplashCursor({
     let lastUpdateTime = Date.now();
     let colorUpdateTimer = 0.0;
 
+    let disposed = false;
+    let frameId = 0;
+    let scrolling = false;
+    let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+
+    function handleScroll() {
+      scrolling = true;
+      if (scrollTimer) clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        scrolling = false;
+      }, 150);
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
     function updateFrame() {
+      if (disposed) return;
+      frameId = requestAnimationFrame(updateFrame);
+      // Skip the heavy fluid simulation while the tab is hidden or the page is scrolling.
+      if (document.hidden || scrolling) {
+        lastUpdateTime = Date.now();
+        return;
+      }
       const dt = calcDeltaTime();
       if (resizeCanvas()) initFramebuffers();
       updateColors(dt);
       applyInputs();
       step(dt);
       render(null);
-      requestAnimationFrame(updateFrame);
     }
 
     function calcDeltaTime() {
@@ -1290,6 +1310,13 @@ export default function SplashCursor({
         updatePointerUpData(pointer);
       }
     });
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frameId);
+      if (scrollTimer) clearTimeout(scrollTimer);
+      window.removeEventListener('scroll', handleScroll);
+    };
   }, [
     SIM_RESOLUTION,
     DYE_RESOLUTION,
