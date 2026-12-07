@@ -1,0 +1,9 @@
+[build]
+  command = "pnpm run build"
+
+# These variables hold public, non-secret values (a public mail sender, a public
+# link inlined into the browser bundle by Next.js, and the recipient address).
+# Real secrets such as RESEND_API_KEY and GUARDIAN_API_KEY stay under scanning.
+[build.environment]
+  NODE_VERSION = "20"
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_COFFEE_URL,CONTACT_FROM_EMAIL,CONTACT_TO_EMAIL"
