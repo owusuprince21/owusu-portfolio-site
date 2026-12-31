@@ -1,7 +1,19 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { createRateLimiter, getClientIp } from '@/lib/rate-limit'
 
 export const runtime = 'nodejs'
+
+const checkVisitor = createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000 })
+/** Stays below the 100 emails a day on the Resend free plan. */
+const checkTotal = createRateLimiter({ limit: 80, windowMs: 24 * 60 * 60 * 1000, maxKeys: 1 })
+
+function tooManyRequests(retryAfterSeconds: number) {
+  return NextResponse.json(
+    { error: 'Too many messages. Please try again later.' },
+    { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } }
+  )
+}
 
 const contactSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -41,6 +53,11 @@ export async function POST(request: Request) {
         { status: 400 }
       )
     }
+
+    const visitor = checkVisitor(getClientIp(request.headers))
+    if (!visitor.allowed) return tooManyRequests(visitor.retryAfterSeconds)
+    const total = checkTotal('all')
+    if (!total.allowed) return tooManyRequests(total.retryAfterSeconds)
 
     const { name, email, message } = parsed.data
     const safeName = escapeHtml(name)

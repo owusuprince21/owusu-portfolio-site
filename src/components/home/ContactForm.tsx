@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { sendContactMessage } from '@/lib/api'
+import { RateLimitError, sendContactMessage } from '@/lib/api'
 
 /** Limits match the server side schema in /api/contact. */
 const schema = z.object({
@@ -38,10 +38,13 @@ export function ContactForm() {
       await sendContactMessage(values)
       reset()
       setResult({ ok: true, text: 'Message sent. I will reply by email.' })
-    } catch {
+    } catch (error) {
       setResult({
         ok: false,
-        text: 'Your message was not sent. Email powusu050@gmail.com or try again in a moment.',
+        text:
+          error instanceof RateLimitError
+            ? 'Too many messages were sent recently. Try again later or email powusu050@gmail.com.'
+            : 'Your message was not sent. Email powusu050@gmail.com or try again in a moment.',
       })
     }
   }
