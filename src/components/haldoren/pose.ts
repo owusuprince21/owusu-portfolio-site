@@ -27,9 +27,7 @@ export function isMobile(view: Viewport): boolean {
 
 /** Viewport unit in pixels. Desktop scales with the smaller axis, phones with 430px width. */
 export function viewportUnit(view: Viewport): number {
-  return isMobile(view)
-    ? view.width / 430
-    : Math.min(view.width / FRAME_W, view.height / 900)
+  return isMobile(view) ? view.width / 430 : Math.min(view.width / FRAME_W, view.height / 900)
 }
 
 export function computePose(mode: Mode, view: Viewport, metrics: MobileMetrics): Pose {
@@ -57,13 +55,22 @@ export function computePose(mode: Mode, view: Viewport, metrics: MobileMetrics):
     return { s, x: W / 2 - MOBILE_HERO_CENTER * s, y: H - 790 * s }
   }
 
-  const navH = 0.022 * H + 42 + 22
+  /** Room for the progress marks under the laptop. */
+  const foot = 0.02 * H + 26
   const uiBottom = 62 + metrics.ticketHeight + 18 + Math.max(60, metrics.descHeight) + 14
-  const s = Math.min((W - 28) / 905, Math.max(0.2, (H - navH - uiBottom) / (LAPTOP_BOTTOM - 95)))
-  return { s, x: W / 2 - 720 * s, y: H - navH - LAPTOP_BOTTOM * s }
+  const room = H - foot - uiBottom
+  const s = Math.min((W - 28) / 905, Math.max(0.2, room / (LAPTOP_BOTTOM - 95)))
+  const slack = Math.max(0, room - (LAPTOP_BOTTOM - LAPTOP_TOP) * s)
+  return { s, x: W / 2 - 720 * s, y: H - foot - slack * 0.45 - LAPTOP_BOTTOM * s }
 }
 
-export type HeroFit = { wmLeft: number; wmWidth: number; badgeLeft: number; badgeTop: number; scriptLeft: number }
+export type HeroFit = {
+  wmLeft: number
+  wmWidth: number
+  badgeLeft: number
+  badgeTop: number
+  scriptLeft: number
+}
 
 /** Keeps the wordmark, badge and handwriting inside the visible part of the frame (desktop hero). */
 export function fitHero(pose: Pose, view: Viewport): HeroFit {
