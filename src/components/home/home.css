@@ -179,7 +179,7 @@ html:has(.pf) {
 }
 
 .pf-shot {
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 2 / 1;
   overflow: hidden;
   border-radius: 8px;
   background: var(--green-800);
@@ -492,7 +492,7 @@ a.pf-card:hover .pf-shot img {
   }
 
   .pf-grid > :first-child:nth-last-child(odd) .pf-shot {
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 2 / 1;
   }
 
   .pf-ticket {

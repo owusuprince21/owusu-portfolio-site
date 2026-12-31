@@ -1,3 +1,4 @@
+import { toCaseStudies } from '@/components/haldoren/data'
 import { Haldoren } from '@/components/haldoren/Haldoren'
 import { AboutSection } from '@/components/home/AboutSection'
 import { ContactSection } from '@/components/home/ContactSection'
@@ -15,7 +16,7 @@ export default async function HomePage() {
     <>
       <SiteBar />
       <main>
-        <Haldoren />
+        <Haldoren cases={toCaseStudies(projects)} />
         <div className="pf">
           <AboutSection />
           <ProjectsSection projects={projects} />

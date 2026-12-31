@@ -1,12 +1,19 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import dynamic from 'next/dynamic'
 import { flushSync } from 'react-dom'
 import ElectricBorder from '@/components/ElectricBorder'
 import { MotionPauseScope, useMotionPaused } from '@/components/providers/MotionProvider'
 import { Badge } from './Badge'
-import { ASSETS, CASES, CONTACT, IDENTITY, TRANSITION_CLIP } from './data'
+import { ASSETS, CONTACT, IDENTITY, TRANSITION_CLIP, type CaseStudy } from './data'
 import { clearAnimations, nextFrames, play, settled, wait } from './motion'
 import {
   computePose,
@@ -26,6 +33,8 @@ type Phase = 'hero' | 'diving' | 'case' | 'returning'
 
 const LOCK_MS = 900
 const SWIPE_PX = 40
+/** Share of the hero height over which the laptop lid closes. */
+const LID_TRAVEL = 0.62
 const WHEEL_MIN = 18
 
 /** Ignore upward scrolls at the top for this long after the page was still scrolling. */
@@ -52,7 +61,8 @@ function present<T>(items: (T | null | undefined)[]): T[] {
   return items.filter((item): item is T => item != null)
 }
 
-export function Haldoren() {
+export function Haldoren({ cases }: { cases: CaseStudy[] }) {
+  const lastCase = cases.length - 1
   const [phase, setPhaseState] = useState<Phase>('hero')
   const [index, setIndexState] = useState(0)
   const [mobile, setMobile] = useState(false)
@@ -67,7 +77,7 @@ export function Haldoren() {
   const plateRef = useRef<HTMLImageElement>(null)
   const cutRef = useRef<HTMLImageElement>(null)
   const transRef = useRef<HTMLVideoElement>(null)
-  const casePlateRef = useRef<HTMLImageElement>(null)
+  const casePlateRef = useRef<HTMLDivElement>(null)
   const screenRef = useRef<HTMLDivElement>(null)
   const flashRef = useRef<HTMLDivElement>(null)
   const shotRefs = useRef<(HTMLImageElement | null)[]>([])
@@ -119,7 +129,10 @@ export function Haldoren() {
       ticketHeight = ticketRef.current?.offsetHeight ?? 182
       descHeight = descRef.current?.offsetHeight ?? 0
       root.style.setProperty('--th', `${ticketHeight}px`)
-      root.style.setProperty('--mbs', String((mBadgeRef.current?.parentElement?.offsetWidth ?? 156) / 582))
+      root.style.setProperty(
+        '--mbs',
+        String((mBadgeRef.current?.parentElement?.offsetWidth ?? 156) / 582)
+      )
     }
 
     const pose = computePose(mode, view, { ticketHeight, descHeight })
@@ -603,10 +616,16 @@ export function Haldoren() {
     setBusy(false)
   }, [applyPose, caseOut, heroIn, setBusy, setGlide, setPhase, stopGlide])
 
+  const goToSection = useCallback((id: string) => {
+    document
+      .getElementById(id)
+      ?.scrollIntoView({ behavior: reducedRef.current ? 'auto' : 'smooth', block: 'start' })
+  }, [])
+
   const next = useCallback(() => {
-    if (CASES.length < 2) return
-    void swapTo((indexRef.current + 1) % CASES.length)
-  }, [swapTo])
+    if (indexRef.current >= lastCase) goToSection('about')
+    else void swapTo(indexRef.current + 1)
+  }, [goToSection, lastCase, swapTo])
 
   const prev = useCallback(() => {
     if (indexRef.current === 0) {
@@ -615,12 +634,6 @@ export function Haldoren() {
     }
     void swapTo(indexRef.current - 1)
   }, [swapTo, toHero])
-
-  const goToSection = useCallback((id: string) => {
-    document
-      .getElementById(id)
-      ?.scrollIntoView({ behavior: reducedRef.current ? 'auto' : 'smooth', block: 'start' })
-  }, [])
 
   const forward = useCallback(() => {
     if (phaseRef.current === 'hero') void toCase()
@@ -737,21 +750,50 @@ export function Haldoren() {
       if (!atTop()) return false
       if (busyRef.current) return true
       if (phaseRef.current === 'hero') return down
-      return down ? indexRef.current < CASES.length - 1 : true
+      return down ? indexRef.current < lastCase : true
+    }
+
+    /** Folds the laptop lid as the hero scrolls away, and opens it again on the way back. */
+    const updateLid = () => {
+      const root = rootRef.current
+      if (!root) return
+      const closing = phaseRef.current === 'case' && !reducedRef.current
+      const progress = closing ? window.scrollY / (root.clientHeight * LID_TRAVEL) : 0
+      root.style.setProperty('--lid', Math.min(1, Math.max(0, progress)).toFixed(4))
     }
 
     const onScroll = () => {
       lastScrollAt = Date.now()
+      updateLid()
+    }
+
+    let lastWheelAt = 0
+    let lastWheelSize = 0
+    let lastStepAt = 0
+
+    /** Tells a new wheel gesture from the fading momentum of the previous one. */
+    const isFreshWheel = (size: number) => {
+      const now = Date.now()
+      const fresh = now - lastWheelAt > 160 || (size >= 40 && size >= lastWheelSize)
+      lastWheelAt = now
+      lastWheelSize = size
+      return fresh
     }
 
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.deltaY === 0) return
       const down = event.deltaY > 0
-      if (!wants(down)) return
+      const fresh = isFreshWheel(Math.abs(event.deltaY))
+      if (!wants(down)) {
+        // Momentum left over from the last project must not carry the page away from it.
+        if (atTop() && !fresh && Date.now() - lastStepAt < 2500) event.preventDefault()
+        return
+      }
       event.preventDefault()
-      if (Math.abs(event.deltaY) < WHEEL_MIN || locked()) return
+      if (!fresh || Math.abs(event.deltaY) < WHEEL_MIN || locked() || busyRef.current) return
       if (!down && Date.now() - lastScrollAt < TOP_SETTLE_MS) return
       lock()
+      lastStepAt = Date.now()
       if (down) actions.current.forward()
       else actions.current.backward()
     }
@@ -817,6 +859,7 @@ export function Haldoren() {
       }
     }
 
+    updateLid()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('wheel', onWheel, { passive: false })
     window.addEventListener('keydown', onKey)
@@ -831,12 +874,13 @@ export function Haldoren() {
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('touchend', onTouchEnd)
     }
-  }, [])
+  }, [lastCase])
 
   /* ---------------------------------------------------------------- render */
 
   const inCase = phase === 'diving' || phase === 'case'
-  const current = CASES[index]
+  const current = cases[index]
+  const isLast = index === lastCase
   const preClass = pre ? 'pre' : ''
   const setTag = (slot: number) => (el: HTMLElement | null) => {
     tagRefs.current[slot] = el
@@ -901,34 +945,36 @@ export function Haldoren() {
                 transReadyRef.current = true
               }}
             />
-            <img
-              ref={casePlateRef}
-              className="hd-caseplate"
-              src={ASSETS.casePlate}
-              alt=""
-              decoding="async"
-            />
-            <div ref={screenRef} className="hd-screen">
-              {CASES.map((study, i) => (
-                <img
-                  key={study.image}
-                  ref={(el) => {
-                    shotRefs.current[i] = el
-                  }}
-                  src={study.image}
-                  alt={`${study.title} homepage`}
-                  decoding="async"
-                />
-              ))}
-              <div ref={flashRef} className="hd-flash" />
+            <div ref={casePlateRef} className="hd-laptop">
+              <img className="hd-laptop-base" src={ASSETS.laptopBase} alt="" decoding="async" />
+              <div className="hd-lid">
+                <img src={ASSETS.laptopLid} alt="" decoding="async" />
+                <div ref={screenRef} className="hd-screen">
+                  {cases.map((study, i) => (
+                    <img
+                      key={study.id}
+                      ref={(el) => {
+                        shotRefs.current[i] = el
+                      }}
+                      src={study.image}
+                      alt={`${study.title} homepage`}
+                      decoding="async"
+                    />
+                  ))}
+                  <div ref={flashRef} className="hd-flash" />
+                </div>
+                {current.url ? (
+                  <a
+                    className="hd-screen-hit"
+                    href={current.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Open the live ${current.title} site in a new tab`}
+                  />
+                ) : null}
+              </div>
+              <div className="hd-lid-edge" />
             </div>
-            <a
-              className="hd-screen-hit"
-              href={current.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open the live ${current.title} site in a new tab`}
-            />
           </div>
         </div>
 
@@ -1011,7 +1057,7 @@ export function Haldoren() {
             <i className="hd-hole b" />
             <i className="hd-hole c" />
             <i className="hd-hole d" />
-            <h2>{current.title}</h2>
+            <h2 style={{ '--chars': current.title.length } as CSSProperties}>{current.title}</h2>
             <div className="hd-rows">
               {current.rows.map((row) => (
                 <div key={row}>{row}</div>
@@ -1022,16 +1068,16 @@ export function Haldoren() {
           <div ref={descRef} className="hd-desc">
             <div className="k">{current.key}</div>
             <p>{current.text}</p>
-            {CASES.length > 1 && (
+            {cases.length > 1 && (
               <div className="num">
-                {pad2(index + 1)} / {pad2(CASES.length)}
+                {pad2(index + 1)} / {pad2(cases.length)}
               </div>
             )}
           </div>
 
           <button
             type="button"
-            className={`hd-case-btn prev${index === 0 && CASES.length > 1 ? ' dim' : ''}`}
+            className="hd-case-btn prev"
             onClick={() => actions.current.prev()}
           >
             <span className="c">
@@ -1040,43 +1086,23 @@ export function Haldoren() {
               </svg>
             </span>
             <span>
-              {CASES.length > 1 ? 'previous' : 'back to'} <br />
-              {CASES.length > 1 ? 'case' : 'studio'}
+              {index === 0 ? 'back to' : 'previous'} <br />
+              {index === 0 ? 'studio' : 'project'}
             </span>
           </button>
-          {CASES.length > 1 ? (
-            <button
-              type="button"
-              className="hd-case-btn next"
-              onClick={() => actions.current.next()}
-            >
-              <ElectricBorder color="#cfeee0" speed={0.8} chaos={0.05} borderRadius={999} compact>
-                <span className="c">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
-                </span>
-              </ElectricBorder>
-              <span>
-                next <br />
-                case
+          <button type="button" className="hd-case-btn next" onClick={() => actions.current.next()}>
+            <ElectricBorder color="#cfeee0" speed={0.8} chaos={0.05} borderRadius={999} compact>
+              <span className="c">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={isLast ? 'M12 5v14M6 13l6 6 6-6' : 'M5 12h14M13 6l6 6-6 6'} />
+                </svg>
               </span>
-            </button>
-          ) : (
-            <button type="button" className="hd-case-btn next" onClick={() => goToSection('about')}>
-              <ElectricBorder color="#cfeee0" speed={0.8} chaos={0.05} borderRadius={999} compact>
-                <span className="c">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 5v14M6 13l6 6 6-6" />
-                  </svg>
-                </span>
-              </ElectricBorder>
-              <span>
-                see <br />
-                more
-              </span>
-            </button>
-          )}
+            </ElectricBorder>
+            <span>
+              {isLast ? 'see' : 'next'} <br />
+              {isLast ? 'more' : 'project'}
+            </span>
+          </button>
         </div>
       </section>
     </MotionPauseScope>
