@@ -1,9 +1,26 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Coffee } from 'lucide-react'
 
 export function BuyCoffeeButton() {
+  // On small screens the floating button would cover the hero actions, so it appears after the hero.
+  const [heroVisible, setHeroVisible] = useState(true)
+
+  useEffect(() => {
+    const hero = document.getElementById('home')
+    if (!hero) {
+      setHeroVisible(false)
+      return
+    }
+    const observer = new IntersectionObserver(([entry]) => setHeroVisible(entry.isIntersecting), {
+      threshold: 0.2,
+    })
+    observer.observe(hero)
+    return () => observer.disconnect()
+  }, [])
+
   const coffeeUrl =
     process.env.NEXT_PUBLIC_COFFEE_URL ||
     'https://buymeacoffee.com/powusu050z'
@@ -13,7 +30,7 @@ export function BuyCoffeeButton() {
       initial={{ opacity: 0, scale: 0 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 2, duration: 0.5, type: 'spring' }}
-      className="fixed bottom-[130px] right-6 z-50"
+      className={`fixed bottom-[130px] right-6 z-50 ${heroVisible ? 'max-sm:hidden' : ''}`}
     >
       <a
         href={coffeeUrl}

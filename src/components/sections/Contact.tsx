@@ -106,7 +106,7 @@ export function Contact() {
                 const Icon = info.icon
                 const content = (
                   <>
-                    <div className="mb-0 mr-4 flex h-12 w-12 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-purple-500">
+                    <div className="mb-0 mr-4 flex h-12 w-12 items-center justify-center rounded-lg bg-primary-600">
                       <Icon size={20} className="text-white" />
                     </div>
                     <div>

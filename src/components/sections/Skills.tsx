@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic'
 import { useMemo } from 'react'
+import { useMotionPaused } from '@/components/providers/MotionProvider'
 import {
   SiReact,
   SiNextdotjs,
@@ -32,6 +33,7 @@ const LogoLoop = dynamic(() => import('@/components/LogoLoop'), {
 const ICON_SIZE = 48
 
 export function Skills() {
+  const paused = useMotionPaused()
   const techLogos = useMemo(
     () => [
       { node: <SiReact className="text-[#61DAFB]" size={ICON_SIZE} />, title: 'React', href: 'https://react.dev' },
@@ -68,7 +70,7 @@ export function Skills() {
           <div className="relative h-[100px] overflow-hidden">
             <LogoLoop
               logos={techLogos}
-              speed={80}
+              speed={paused ? 0 : 80}
               direction="left"
               logoHeight={44}
               gap={52}

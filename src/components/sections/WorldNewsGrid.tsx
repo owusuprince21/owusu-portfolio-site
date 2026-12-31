@@ -58,7 +58,7 @@ function ArticleCard({
               }
             />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-primary-500/20 via-dark-card to-purple-500/20" />
+            <div className="absolute inset-0 bg-dark-card" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-dark-bg/80 via-dark-bg/10 to-transparent" />
           <span className="absolute top-4 left-4 px-3 py-1 rounded-full text-xs font-medium bg-primary-600/90 text-white">

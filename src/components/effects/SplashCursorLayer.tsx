@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import SplashCursor from '@/components/SplashCursor'
+import { useMotionPaused } from '@/components/providers/MotionProvider'
 
 /** Fluid cursor is desktop only: it needs a fine pointer and costs GPU time every frame. */
 function shouldRunFluidCursor() {
@@ -12,12 +13,13 @@ function shouldRunFluidCursor() {
 
 export function SplashCursorLayer() {
   const [enabled, setEnabled] = useState(false)
+  const paused = useMotionPaused()
 
   useEffect(() => {
     setEnabled(shouldRunFluidCursor())
   }, [])
 
-  if (!enabled) return null
+  if (!enabled || paused) return null
 
   return (
     <SplashCursor

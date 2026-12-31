@@ -1,5 +1,6 @@
 'use client'
 
+import { useMotionPaused } from '@/components/providers/MotionProvider'
 import { CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 export interface DriftWallItem {
@@ -102,7 +103,9 @@ const DriftWall = ({
   const [containerHeight, setContainerHeight] = useState(600)
   const [activeId, setActiveId] = useState<string | null>(null)
   const activeIdRef = useRef<string | null>(null)
-  const [reduced, setReduced] = useState(false)
+  const [systemReduced, setReduced] = useState(false)
+  const motionPaused = useMotionPaused()
+  const reduced = systemReduced || motionPaused
 
   useEffect(() => {
     setReduced(prefersReducedMotion())

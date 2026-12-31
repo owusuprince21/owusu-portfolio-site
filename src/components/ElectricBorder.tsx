@@ -1,5 +1,6 @@
 'use client'
 
+import { useMotionPaused } from '@/components/providers/MotionProvider'
 import React, { useEffect, useRef, useCallback, type CSSProperties, type ReactNode } from 'react'
 
 function hexToRgba(hex: string, alpha: number = 1): string {
@@ -48,6 +49,7 @@ const ElectricBorder: React.FC<ElectricBorderProps> = ({
   style,
   compact = false,
 }) => {
+  const paused = useMotionPaused()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const animationRef = useRef<number | null>(null)
@@ -311,7 +313,7 @@ const ElectricBorder: React.FC<ElectricBorderProps> = ({
       ctx.closePath()
       ctx.stroke()
 
-      animationRef.current = requestAnimationFrame(drawElectricBorder)
+      if (!paused) animationRef.current = requestAnimationFrame(drawElectricBorder)
     }
 
     const resizeObserver = new ResizeObserver(() => {
@@ -330,7 +332,7 @@ const ElectricBorder: React.FC<ElectricBorderProps> = ({
       }
       resizeObserver.disconnect()
     }
-  }, [color, speed, chaos, borderRadius, compact, octavedNoise, getRoundedRectPoint])
+  }, [color, speed, chaos, borderRadius, compact, paused, octavedNoise, getRoundedRectPoint])
 
   return (
     <div
@@ -354,7 +356,7 @@ const ElectricBorder: React.FC<ElectricBorderProps> = ({
           className={`pointer-events-none absolute inset-0 -z-[1] rounded-[inherit] ${compact ? 'scale-105 opacity-20' : 'scale-110 opacity-30'}`}
           style={{
             filter: compact ? 'blur(16px)' : 'blur(32px)',
-            background: `linear-gradient(-30deg, ${color}, transparent, ${color})`,
+            backgroundColor: color,
           }}
         />
       </div>

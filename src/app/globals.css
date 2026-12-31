@@ -83,19 +83,14 @@ body {
     border: 1px solid rgba(255, 255, 255, 0.2);
   }
 
-  .gradient-text {
-    background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+  /* Solid accent color for highlighted text (4.5:1 or better on the dark background). */
+  .accent-text {
+    color: #60a5fa;
   }
 
-  /* GSAP SplitText chars must not use gradient-text on the parent — apply per-char instead */
-  .gradient-text-chars.split-parent .split-char {
-    background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+  /* Highlighted heading characters are marked per character by ScrollFloat. */
+  .accent-text-chars.split-parent .split-char {
+    color: #60a5fa;
   }
 
   .section-padding {
@@ -143,24 +138,11 @@ body {
   width: min(100%, 14rem);
   margin-inline: auto;
   border-radius: 9999px;
-  background: linear-gradient(90deg, transparent, #ec4899, #f472b6, #e879f9, transparent);
+  background-color: #ec4899;
   box-shadow:
     0 0 18px rgba(236, 72, 153, 0.65),
     0 0 36px rgba(244, 114, 182, 0.35);
   overflow: hidden;
-}
-
-.hero7-glow-bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
-  animation: hero7-glow-sweep 2.8s ease-in-out infinite;
-}
-
-@keyframes hero7-glow-sweep {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(120%); }
 }
 
 @media (min-width: 1024px) {
@@ -169,10 +151,11 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero7-glow-bar::after {
-    animation: none;
-  }
+/* Visitor pressed the pause control (or the system asks for reduced motion). */
+html[data-motion='paused'] *,
+html[data-motion='paused'] *::before,
+html[data-motion='paused'] *::after {
+  animation-play-state: paused !important;
 }
 
 /* Scrollbar styling */
@@ -249,9 +232,7 @@ body {
   transform-origin: 0 100px; /* closer to the center ball */
   font-weight: bold;
   font-size: 16px;
-  background: linear-gradient(90deg, #3b82f6, #06b6d4);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #60a5fa;
 }
 
 .center-glow {
@@ -260,7 +241,7 @@ body {
   left: 50%;
   width: 40px;
   height: 40px;
-  background: radial-gradient(circle, #3b82f6 0%, #06b6d4 70%);
+  background-color: #3b82f6;
   border-radius: 50%;
   transform: translate(-50%, -50%);
   animation: pulse 1.2s infinite alternate;

@@ -332,7 +332,7 @@ const GooeyNav: React.FC<GooeyNavProps> = ({
                   href={item.href}
                   onClick={e => handleClick(e, index)}
                   onKeyDown={e => handleKeyDown(e, index)}
-                  className="outline-none py-[0.55em] px-[0.85em] lg:px-[1em] inline-block text-sm lg:text-base whitespace-nowrap"
+                  className="outline-none py-[0.55em] px-[0.85em] lg:px-[1em] inline-flex min-h-[44px] items-center text-sm lg:text-base whitespace-nowrap"
                 >
                   {item.label}
                 </a>

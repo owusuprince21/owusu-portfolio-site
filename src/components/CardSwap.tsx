@@ -24,6 +24,8 @@ export interface CardSwapProps {
   onCardClick?: (idx: number) => void
   skewAmount?: number
   easing?: 'linear' | 'elastic'
+  /** Stops the automatic swapping and leaves the cards in their resting stack. */
+  paused?: boolean
   children: ReactNode
 }
 
@@ -75,6 +77,7 @@ const CardSwap: React.FC<CardSwapProps> = ({
   verticalDistance = 70,
   delay = 5000,
   pauseOnHover = false,
+  paused = false,
   onCardClick,
   skewAmount = 6,
   easing = 'elastic',
@@ -204,7 +207,7 @@ const CardSwap: React.FC<CardSwapProps> = ({
     }
 
     // Start looping after a short beat so first layout settles
-    timeoutRef.current = window.setTimeout(runSwap, 800)
+    if (!paused) timeoutRef.current = window.setTimeout(runSwap, 800)
 
     if (pauseOnHover && container.current) {
       const node = container.current
@@ -236,7 +239,7 @@ const CardSwap: React.FC<CardSwapProps> = ({
       tlRef.current?.kill()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- match React Bits CardSwap deps
-  }, [cardDistance, verticalDistance, delay, pauseOnHover, skewAmount, easing])
+  }, [cardDistance, verticalDistance, delay, pauseOnHover, skewAmount, easing, paused])
 
   const rendered = childArr.map((child, i) =>
     isValidElement<CardProps>(child)
