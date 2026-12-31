@@ -598,7 +598,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
       play(element, keyframes, { duration: PRESENT_MS, easing: 'linear' }, false)
     run(personRef.current, PRESENT_KEYFRAMES.person)
     run(fingersRef.current, PRESENT_KEYFRAMES.person)
-    run(lidRef.current, PRESENT_KEYFRAMES.lid)
+    const lidMove = run(lidRef.current, PRESENT_KEYFRAMES.lid)
     run(deckRef.current, PRESENT_KEYFRAMES.deck)
     run(roomRef.current, [
       { opacity: 1 },
@@ -616,12 +616,15 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     applyPose('case')
 
     await wait(PRESENT_MS * HANDOVER)
-    play(
-      clip,
-      [{ opacity: 0 }, { opacity: 1 }],
-      { duration: PRESENT_MS * (1 - HANDOVER), easing: 'linear' },
-      false
+    await settled(
+      play(
+        clip,
+        [{ opacity: 0 }, { opacity: 1 }],
+        { duration: PRESENT_MS * (1 - HANDOVER), easing: 'linear' },
+        false
+      )
     )
+    await settled(lidMove)
 
     await new Promise<void>((resolve) => {
       const safety = window.setTimeout(resolve, 4500)

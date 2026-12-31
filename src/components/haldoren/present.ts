@@ -4,8 +4,11 @@
  */
 
 export const PRESENT_MS = 1150
-/** From here the turning clip fades in on top, until it covers the photographed laptop. */
-export const HANDOVER = 0.8
+/**
+ * From here the clip fades in over the photographed laptop. It stays on its first frame, which shows
+ * the laptop in the same place, and starts to turn only once it covers the photo completely.
+ */
+export const HANDOVER = 0.9
 
 type Matrix = [number, number, number, number, number, number]
 type Point = [number, number]
