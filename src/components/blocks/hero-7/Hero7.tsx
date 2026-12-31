@@ -12,6 +12,7 @@ import FadeContent from '@/components/FadeContent'
 import CardSwap, { Card } from '@/components/CardSwap'
 import ElectricBorder from '@/components/ElectricBorder'
 import { scrollToWithSmoother } from '@/components/ScrollSmootherProvider'
+import { useMotionPaused } from '@/components/providers/MotionProvider'
 
 const Particles = dynamic(() => import('@/components/Particles'), { ssr: false })
 
@@ -20,25 +21,25 @@ const projectCards = [
     title: 'BloomBag GH',
     subtitle: 'E-commerce',
     image: '/images/projects/p7.png',
-    gradient: 'from-pink-500/50 via-fuchsia-600/30 to-purple-700/40',
+    fallbackBg: 'bg-fuchsia-900/60',
   },
   {
     title: 'W3N Conference',
     subtitle: 'Event platform',
     image: '/images/projects/p1.png',
-    gradient: 'from-rose-500/50 via-pink-600/30 to-violet-700/40',
+    fallbackBg: 'bg-rose-900/60',
   },
   {
     title: 'Marafiq Real Estate',
     subtitle: 'Property listings',
     image: '/images/projects/p4.png',
-    gradient: 'from-fuchsia-500/50 via-pink-500/30 to-indigo-700/40',
+    fallbackBg: 'bg-indigo-900/60',
   },
   {
     title: 'CheapRides Ghana',
     subtitle: 'Mobility app',
     image: '/images/projects/p3.png',
-    gradient: 'from-pink-400/50 via-purple-600/30 to-blue-700/40',
+    fallbackBg: 'bg-purple-900/60',
   },
 ]
 
@@ -46,7 +47,7 @@ function ProjectCardContent({
   title,
   subtitle,
   image,
-  gradient,
+  fallbackBg,
 }: (typeof projectCards)[number]) {
   const [failed, setFailed] = useState(false)
 
@@ -62,12 +63,12 @@ function ProjectCardContent({
           onError={() => setFailed(true)}
         />
       ) : (
-        <div className={`absolute inset-0 bg-gradient-to-br ${gradient}`} />
+        <div className={`absolute inset-0 ${fallbackBg}`} />
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
       <div className="absolute bottom-0 left-0 right-0 p-5">
         <p className="text-sm font-medium text-pink-200/90">{subtitle}</p>
-        <h3 className="text-xl font-semibold text-white">{title}</h3>
+        <p className="text-xl font-semibold text-white">{title}</p>
       </div>
     </div>
   )
@@ -75,6 +76,7 @@ function ProjectCardContent({
 
 export function Hero7() {
   const [isMobile, setIsMobile] = useState(false)
+  const paused = useMotionPaused()
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)')
@@ -117,6 +119,7 @@ export function Hero7() {
       className="relative isolate min-h-screen overflow-hidden section-padding pt-24 pb-16"
     >
       <div className="pointer-events-none absolute inset-0 -z-10 bg-dark-bg">
+        {!paused && (
         <Particles
           className="absolute inset-0"
           particleCount={180}
@@ -131,6 +134,7 @@ export function Hero7() {
           cameraDistance={22}
           disableRotation={false}
         />
+        )}
         <div className="absolute inset-0 bg-gradient-to-b from-dark-bg/30 via-dark-bg/60 to-dark-bg" />
       </div>
 
@@ -148,14 +152,14 @@ export function Hero7() {
             </div>
 
             <h1 className="mb-4">
-              <span className="text-4xl font-bold gradient-text sm:hidden">Prince Owusu</span>
+              <span className="text-4xl font-bold accent-text sm:hidden">Prince Owusu</span>
               <span className="hidden sm:block">
                 <BlurText
                   text="Prince Owusu"
                   delay={90}
                   animateBy="words"
                   direction="bottom"
-                  className="justify-center text-4xl font-bold gradient-text sm:text-5xl lg:justify-start lg:text-6xl"
+                  className="justify-center text-4xl font-bold accent-text sm:text-5xl lg:justify-start lg:text-6xl"
                 />
               </span>
             </h1>
@@ -164,6 +168,9 @@ export function Hero7() {
 
             <p className="mb-6 flex min-h-[2.5rem] justify-center text-xl text-gray-300 lg:justify-start lg:text-2xl">
               <span className="mr-2 text-dark-muted">I&apos;m a</span>
+              {paused ? (
+                <span className="font-medium text-primary-300">{roles[0]}</span>
+              ) : (
               <TextType
                 text={roles}
                 as="span"
@@ -177,6 +184,7 @@ export function Hero7() {
                 cursorClassName="ml-0.5 font-light text-primary-400"
                 className="font-medium text-primary-300"
               />
+              )}
             </p>
 
             <FadeContent duration={800} delay={200}>
@@ -269,6 +277,7 @@ export function Hero7() {
               pauseOnHover={false}
               skewAmount={6}
               easing="elastic"
+              paused={paused}
             >
               {projectCards.map((project) => (
                 <Card

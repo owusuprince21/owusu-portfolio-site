@@ -77,7 +77,7 @@ export function Footer() {
                     rel="noopener noreferrer"
                     whileHover={{ y: -2, scale: 1.08 }}
                     whileTap={{ scale: 0.95 }}
-                    className="focus-outline flex h-10 w-10 items-center justify-center rounded-full glass-light text-dark-muted transition-colors duration-200 hover:bg-pink-500/20 hover:text-primary-400"
+                    className="focus-outline flex h-11 w-11 items-center justify-center rounded-full glass-light text-dark-muted transition-colors duration-200 hover:bg-pink-500/20 hover:text-primary-400"
                     aria-label={social.label}
                   >
                     <Icon size={18} />
@@ -92,7 +92,7 @@ export function Footer() {
             onClick={scrollToTop}
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.95 }}
-            className="flex items-center gap-2 text-dark-muted hover:text-primary-400 transition-colors duration-200 focus-outline"
+            className="flex min-h-[44px] items-center gap-2 text-dark-muted hover:text-primary-400 transition-colors duration-200 focus-outline"
             aria-label="Back to top"
           >
             <span className="text-sm">Back to top</span>

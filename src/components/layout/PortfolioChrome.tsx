@@ -7,6 +7,7 @@ import { Footer } from '@/components/layout/Footer'
 import { BuyCoffeeButton } from '@/components/ui/BuyCoffeeButton'
 import { Toaster } from 'react-hot-toast'
 import { ScrollSmootherProvider } from '@/components/ScrollSmootherProvider'
+import { MotionProvider, MotionToggle } from '@/components/providers/MotionProvider'
 
 const SplashCursorLayer = dynamic(
   () => import('@/components/effects/SplashCursorLayer').then((m) => m.SplashCursorLayer),
@@ -18,7 +19,7 @@ export function PortfolioChrome({ children }: { children: React.ReactNode }) {
   const isHome = pathname === '/'
 
   return (
-    <>
+    <MotionProvider>
       <SplashCursorLayer />
       {/* Fixed UI stays outside #smooth-content */}
       <Navbar />
@@ -29,7 +30,8 @@ export function PortfolioChrome({ children }: { children: React.ReactNode }) {
         <Footer />
       </ScrollSmootherProvider>
 
+      <MotionToggle />
       <Toaster position="top-right" />
-    </>
+    </MotionProvider>
   )
 }

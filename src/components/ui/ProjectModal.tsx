@@ -155,7 +155,7 @@ export function ProjectModal({ project, isOpen, onClose }: ProjectModalProps) {
                 )}
               </div>
             ) : (
-              <div className="relative h-48 md:h-56 rounded-t-2xl bg-gradient-to-br from-primary-500/20 to-purple-500/20 flex items-center justify-center">
+              <div className="relative h-48 md:h-56 rounded-t-2xl bg-primary-500/20 flex items-center justify-center">
                 <span className="text-5xl opacity-30">💻</span>
                 {project.featured && (
                   <div className="absolute top-4 left-4 bg-primary-600 text-white px-3 py-1 rounded-full text-sm font-medium">

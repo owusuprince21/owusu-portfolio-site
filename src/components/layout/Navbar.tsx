@@ -81,12 +81,13 @@ export function Navbar() {
           <motion.div whileHover={{ scale: 1.05 }} className="flex-shrink-0">
             <Link
               href="/"
+              className="inline-flex min-h-[44px] items-center"
               onClick={() => {
                 setActiveIndex(0)
                 scrollToSection('#home')
               }}
             >
-              <span className="text-xl font-bold gradient-text">OWUSU</span>
+              <span className="inline-flex min-h-[44px] items-center text-xl font-bold accent-text">OWUSU</span>
             </Link>
           </motion.div>
 
@@ -111,7 +112,7 @@ export function Navbar() {
                 onClick={() => scrollToSection(pathname === '/' ? '#contact' : '/#contact')}
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-2 rounded-full transition-colors duration-200 focus-outline text-sm lg:text-base"
+                className="min-h-[44px] bg-primary-600 hover:bg-primary-700 text-white px-6 py-2 rounded-full transition-colors duration-200 focus-outline text-sm lg:text-base"
               >
                 Contact Me
               </motion.button>
@@ -121,7 +122,7 @@ export function Navbar() {
           <div className="md:hidden">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="text-dark-text hover:text-primary-500 focus-outline"
+              className="flex h-11 w-11 items-center justify-center text-dark-text hover:text-primary-500 focus-outline"
               aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
             >
               {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
@@ -143,7 +144,7 @@ export function Navbar() {
             <button
               key={link.href}
               onClick={() => scrollToSection(link.href)}
-              className={`block px-3 py-2 transition-colors duration-200 w-full text-left focus-outline ${
+              className={`block min-h-[44px] px-3 py-2.5 transition-colors duration-200 w-full text-left focus-outline ${
                 isActive(link.href)
                   ? 'text-primary-400 font-medium'
                   : 'text-dark-text hover:text-primary-500'
@@ -155,7 +156,7 @@ export function Navbar() {
           <ElectricBorder color="#60a5fa" speed={0.9} chaos={0.05} borderRadius={12} className="w-full">
             <button
               onClick={() => scrollToSection(pathname === '/' ? '#contact' : '/#contact')}
-              className="block w-full rounded-lg bg-primary-600 px-3 py-2 text-left text-white transition-colors duration-200 hover:bg-primary-700 focus-outline"
+              className="block min-h-[44px] w-full rounded-lg bg-primary-600 px-3 py-2.5 text-left text-white transition-colors duration-200 hover:bg-primary-700 focus-outline"
             >
               Contact Me
             </button>

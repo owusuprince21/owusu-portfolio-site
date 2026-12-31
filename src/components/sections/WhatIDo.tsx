@@ -66,7 +66,7 @@ export function WhatIDo() {
                   <div className="glass p-8 rounded-2xl h-full transition-all duration-300 group-hover:border-primary-500/30">
                     <motion.div
                       whileHover={{ scale: 1.1, rotate: 5 }}
-                      className="w-14 h-14 bg-gradient-to-br from-primary-500 to-purple-500 rounded-xl flex items-center justify-center mb-6 group-hover:shadow-lg group-hover:shadow-primary-500/25"
+                      className="w-14 h-14 bg-primary-600 rounded-xl flex items-center justify-center mb-6 group-hover:shadow-lg group-hover:shadow-primary-500/25"
                     >
                       <Icon size={24} className="text-white" />
                     </motion.div>
@@ -82,7 +82,7 @@ export function WhatIDo() {
                       whileInView={{ width: 40 }}
                       viewport={{ once: true }}
                       transition={{ duration: 0.8, delay: index * 0.1 + 0.3 }}
-                      className="h-1 bg-gradient-to-r from-primary-500 to-purple-500 rounded-full mt-6 group-hover:w-20 transition-all duration-300"
+                      className="h-1 bg-primary-500 rounded-full mt-6 group-hover:w-20 transition-all duration-300"
                     />
                   </div>
                 </motion.div>
