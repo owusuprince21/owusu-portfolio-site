@@ -496,7 +496,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
 
     caseIn(true)
 
-    await wait(rm ? 0 : 400)
+    await wait(rm ? 0 : 120)
     setBusy(false)
     stopGlide()
     follow()
