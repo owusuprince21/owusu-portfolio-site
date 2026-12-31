@@ -10,9 +10,10 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
-# Inlined into the browser bundle at build time. This is a public link, not a secret.
+# Read at build time. These are public links, not secrets.
 ARG NEXT_PUBLIC_COFFEE_URL
-ENV NEXT_PUBLIC_COFFEE_URL=$NEXT_PUBLIC_COFFEE_URL
+ARG NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_COFFEE_URL=$NEXT_PUBLIC_COFFEE_URL NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 COPY . .
 RUN pnpm run build
 

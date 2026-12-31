@@ -367,6 +367,7 @@ a.pf-card:hover .pf-shot img {
 }
 
 .pf-form {
+  scroll-margin-top: 72px;
   display: grid;
   gap: 20px;
   padding: clamp(24px, 3vw, 40px);

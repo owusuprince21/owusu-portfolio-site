@@ -8,7 +8,6 @@ export const IDENTITY = {
 } as const
 
 export const CONTACT = {
-  email: 'mailto:powusu050@gmail.com',
   /** Same number as the site footer. wa.me links take digits only, without a plus sign. */
   whatsapp: 'https://wa.me/447564452789?text=Hi%20Prince%2C%20I%20would%20like%20to%20discuss%20a%20project.',
 } as const

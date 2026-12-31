@@ -8,17 +8,20 @@ const inter = Inter({
   display: 'swap',
 })
 
+/** Public address used in link previews. Read at build time. */
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://prowusu.duckdns.org'
+
 export const metadata: Metadata = {
   title: 'Prince Owusu - Software Developer Portfolio',
   description:
     'Full-stack developer specializing in React, Next.js, and Django. Explore my projects and get in touch.',
   keywords: ['software developer', 'full stack', 'react', 'nextjs', 'django', 'portfolio'],
   authors: [{ name: 'Prince Owusu' }],
-  metadataBase: new URL('https://owusu-portfolio-site.onrender.com'),
+  metadataBase: new URL(siteUrl),
   openGraph: {
     title: 'Prince Owusu - Software Developer Portfolio',
     description: 'Full-stack developer specializing in React, Next.js, and Django.',
-    url: 'https://owusu-portfolio-site.onrender.com',
+    url: siteUrl,
     siteName: 'Prince Owusu Portfolio',
     images: [
       {
