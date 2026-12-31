@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 import ElectricBorder from '@/components/ElectricBorder'
 import { useMotionPaused } from '@/components/providers/MotionProvider'
 import { Badge } from './Badge'
-import { ASSETS, CASES, IDENTITY, TRANSITION_CLIP } from './data'
+import { ASSETS, CASES, CONTACT, IDENTITY, TRANSITION_CLIP } from './data'
 import { clearAnimations, nextFrames, play, settled, wait } from './motion'
 import {
   computePose,
@@ -907,13 +907,13 @@ export function Haldoren() {
           </button>
         </div>
         <div ref={setTag(2)} className={`hd-slot hd-t3 ${preClass}`}>
-          <a href="#contacts" className="hd-tag" onClick={(event) => event.preventDefault()}>
+          <a href={CONTACT.email} className="hd-tag">
             contacts
           </a>
         </div>
         <div ref={setTag(3)} className={`hd-slot hd-t4 ${preClass}`}>
           <ElectricBorder color="#cfeee0" speed={0.8} chaos={0.05} borderRadius={4} compact={mobile}>
-            <a href="#discuss" className="hd-tag" onClick={(event) => event.preventDefault()}>
+            <a href={CONTACT.whatsapp} className="hd-tag" target="_blank" rel="noopener noreferrer">
               discuss a project
             </a>
           </ElectricBorder>
