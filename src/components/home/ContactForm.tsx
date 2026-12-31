@@ -64,7 +64,7 @@ export function ContactForm() {
     ) : null
 
   return (
-    <form className="pf-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+    <form id="contact-form" className="pf-form" onSubmit={handleSubmit(onSubmit)} noValidate>
       <div>
         <label htmlFor="contact-name">Name</label>
         <input type="text" autoComplete="name" {...field('name')} />

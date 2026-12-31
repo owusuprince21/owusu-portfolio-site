@@ -171,20 +171,6 @@ export function Haldoren() {
     )
   }, [badges])
 
-  const swingBadge = useCallback((badge: HTMLElement | null) => {
-    if (!badge || phaseRef.current !== 'hero' || busyRef.current || reducedRef.current) return
-    badge.animate(
-      [
-        { transform: 'rotate(0deg)' },
-        { transform: 'rotate(-6deg)' },
-        { transform: 'rotate(4deg)' },
-        { transform: 'rotate(-2deg)' },
-        { transform: 'rotate(0deg)' },
-      ],
-      { duration: 1400, easing: 'ease-out', composite: 'add' }
-    )
-  }, [])
-
   const heroIn = useCallback(async () => {
     const rm = reducedRef.current
     heroOutRef.current.forEach((animation) => animation.cancel())
@@ -898,10 +884,7 @@ export function Haldoren() {
               variant="frame"
             />
             <img ref={cutRef} className="hd-cut" src={ASSETS.cut} alt="" decoding="async" />
-            <Badge
-              ref={badgeRef}
-              onHover={(event) => swingBadge(event.currentTarget.parentElement)}
-            />
+            <Badge ref={badgeRef} interactive />
             <div ref={scriptRef} className={`hd-script ${preClass}`} aria-hidden="true">
               {IDENTITY.role}
             </div>
@@ -958,10 +941,7 @@ export function Haldoren() {
             {IDENTITY.role}
           </div>
           <div className="hd-mbadge hd-m">
-            <Badge
-              ref={mBadgeRef}
-              onHover={(event) => swingBadge(event.currentTarget.parentElement)}
-            />
+            <Badge ref={mBadgeRef} />
           </div>
 
           <h1 className="sr-only">Prince Owusu, software developer portfolio</h1>
@@ -984,7 +964,15 @@ export function Haldoren() {
             </button>
           </div>
           <div ref={setTag(2)} className={`hd-slot hd-t3 ${preClass}`}>
-            <a href={CONTACT.email} className="hd-tag">
+            <a
+              href="#contact"
+              className="hd-tag"
+              onClick={(event) => {
+                event.preventDefault()
+                // On small screens the form sits below the contact details, so go straight to it.
+                goToSection(mobile ? 'contact-form' : 'contact')
+              }}
+            >
               contacts
             </a>
           </div>
