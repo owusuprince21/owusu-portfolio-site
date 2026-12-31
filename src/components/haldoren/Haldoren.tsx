@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import dynamic from 'next/dynamic'
 import { flushSync } from 'react-dom'
 import ElectricBorder from '@/components/ElectricBorder'
-import { useMotionPaused } from '@/components/providers/MotionProvider'
+import { MotionPauseScope, useMotionPaused } from '@/components/providers/MotionProvider'
 import { Badge } from './Badge'
 import { ASSETS, CASES, CONTACT, IDENTITY, TRANSITION_CLIP } from './data'
 import { clearAnimations, nextFrames, play, settled, wait } from './motion'
@@ -12,6 +12,7 @@ import {
   computePose,
   fitHero,
   isMobile,
+  MOBILE_MAX,
   viewportUnit,
   type Mode,
   type Pose,
@@ -27,8 +28,20 @@ const LOCK_MS = 900
 const SWIPE_PX = 40
 const WHEEL_MIN = 18
 
-function currentView(): Viewport {
-  return { width: window.innerWidth, height: window.innerHeight }
+/** Ignore upward scrolls at the top for this long after the page was still scrolling. */
+const TOP_SETTLE_MS = 350
+
+/** Size of the hero box, which excludes the page scrollbar. */
+function measure(root: HTMLElement | null): Viewport {
+  return {
+    width: root?.clientWidth ?? window.innerWidth,
+    height: root?.clientHeight ?? window.innerHeight,
+    mobile: window.innerWidth <= MOBILE_MAX,
+  }
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('input, textarea, select') !== null
 }
 
 function pad2(value: number): string {
@@ -45,7 +58,8 @@ export function Haldoren() {
   const [mobile, setMobile] = useState(false)
   const [pre, setPre] = useState(true)
   const [busy, setBusyState] = useState(false)
-  const motionPaused = useMotionPaused()
+  const [offscreen, setOffscreen] = useState(false)
+  const motionPaused = useMotionPaused() || offscreen
 
   const rootRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -95,7 +109,7 @@ export function Haldoren() {
     const frame = frameRef.current
     if (!root || !frame) return null
 
-    const view = currentView()
+    const view = measure(root)
     const mob = isMobile(view)
     root.style.setProperty('--n', `${viewportUnit(view)}px`)
 
@@ -272,12 +286,7 @@ export function Haldoren() {
     )
 
     track(
-      play(
-        hintRef.current,
-        [{ opacity: 0 }, { opacity: 0.85 }],
-        { duration: 600, delay: 1800 },
-        rm
-      )
+      play(hintRef.current, [{ opacity: 0 }, { opacity: 0.85 }], { duration: 600, delay: 1800 }, rm)
     )
 
     const drops = badges().map((el) =>
@@ -532,7 +541,7 @@ export function Haldoren() {
       flushSync(() => setIndexState(target))
       indexRef.current = target
 
-      if (isMobile(currentView())) {
+      if (isMobile(measure(rootRef.current))) {
         setGlide(0.5)
         applyPose('case')
       }
@@ -621,6 +630,12 @@ export function Haldoren() {
     void swapTo(indexRef.current - 1)
   }, [swapTo, toHero])
 
+  const goToSection = useCallback((id: string) => {
+    document
+      .getElementById(id)
+      ?.scrollIntoView({ behavior: reducedRef.current ? 'auto' : 'smooth', block: 'start' })
+  }, [])
+
   const forward = useCallback(() => {
     if (phaseRef.current === 'hero') void toCase()
     else if (phaseRef.current === 'case') next()
@@ -638,7 +653,7 @@ export function Haldoren() {
   useLayoutEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
     reducedRef.current = mq.matches
-    setMobile(isMobile(currentView()))
+    setMobile(isMobile(measure(rootRef.current)))
     applyPose('hero')
   }, [applyPose])
 
@@ -651,8 +666,9 @@ export function Haldoren() {
 
     const onResize = () => {
       stopGlide()
-      setMobile(isMobile(currentView()))
-      const mode: Mode = phaseRef.current === 'hero' || phaseRef.current === 'returning' ? 'hero' : 'case'
+      setMobile(isMobile(measure(rootRef.current)))
+      const mode: Mode =
+        phaseRef.current === 'hero' || phaseRef.current === 'returning' ? 'hero' : 'case'
       applyPose(mode)
     }
     window.addEventListener('resize', onResize)
@@ -707,85 +723,120 @@ export function Haldoren() {
     }
   }, [])
 
-  /* Every input is captured: the page never scrolls. */
+  /* Decorative loops stop while the hero is scrolled out of view. */
   useEffect(() => {
-    let touchStart: { x: number; y: number } | null = null
+    const root = rootRef.current
+    if (!root) return
+    const observer = new IntersectionObserver(([entry]) => setOffscreen(!entry.isIntersecting))
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [])
 
+  /*
+   * The hero takes scroll input only at the very top of the page, and only when it has a step to
+   * play. Everything else is left to native scrolling, so the sections below are reachable.
+   */
+  useEffect(() => {
+    let touchStart: { x: number; y: number; atTop: boolean } | null = null
+    let lastScrollAt = 0
+
+    const atTop = () => window.scrollY <= 0
     const locked = () => Date.now() < lockUntilRef.current
     const lock = () => {
       lockUntilRef.current = Date.now() + LOCK_MS
     }
 
+    /** Whether the hero has something to do in this direction. */
+    const wants = (down: boolean) => {
+      if (!atTop()) return false
+      if (busyRef.current) return true
+      if (phaseRef.current === 'hero') return down
+      return down ? indexRef.current < CASES.length - 1 : true
+    }
+
+    const onScroll = () => {
+      lastScrollAt = Date.now()
+    }
+
     const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.deltaY === 0) return
+      const down = event.deltaY > 0
+      if (!wants(down)) return
       event.preventDefault()
       if (Math.abs(event.deltaY) < WHEEL_MIN || locked()) return
+      if (!down && Date.now() - lastScrollAt < TOP_SETTLE_MS) return
       lock()
-      if (event.deltaY > 0) actions.current.forward()
+      if (down) actions.current.forward()
       else actions.current.backward()
     }
 
     const onKey = (event: KeyboardEvent) => {
-      switch (event.key) {
-        case 'ArrowDown':
-        case 'PageDown':
-        case ' ':
-          event.preventDefault()
-          actions.current.forward()
-          break
-        case 'ArrowRight':
-          event.preventDefault()
-          if (phaseRef.current === 'case') actions.current.next()
-          break
-        case 'ArrowUp':
-        case 'PageUp':
-        case 'ArrowLeft':
-          event.preventDefault()
-          actions.current.backward()
-          break
-        default:
+      if (event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return
+      if (
+        event.key === ' ' &&
+        event.target instanceof Element &&
+        event.target.closest('a, button')
+      ) {
+        return
       }
+      const down = ['ArrowDown', 'PageDown', ' '].includes(event.key)
+      const up = ['ArrowUp', 'PageUp'].includes(event.key)
+      if (down || up) {
+        if (!wants(down)) return
+        event.preventDefault()
+        if (down) actions.current.forward()
+        else actions.current.backward()
+        return
+      }
+      if (!atTop() || phaseRef.current !== 'case') return
+      if (event.key === 'ArrowRight') actions.current.next()
+      if (event.key === 'ArrowLeft') actions.current.backward()
     }
 
     const onTouchStart = (event: TouchEvent) => {
       const touch = event.touches[0]
-      touchStart = touch ? { x: touch.clientX, y: touch.clientY } : null
+      touchStart =
+        touch && event.touches.length === 1
+          ? { x: touch.clientX, y: touch.clientY, atTop: atTop() }
+          : null
     }
 
     const onTouchMove = (event: TouchEvent) => {
-      event.preventDefault()
+      const touch = event.touches[0]
+      if (!touchStart?.atTop || !touch || !event.cancelable) return
+      // The first move can report no travel yet. Treat it as a swipe up, because cancelling it
+      // would block native scrolling for the whole gesture.
+      if (wants(touch.clientY <= touchStart.y)) event.preventDefault()
     }
 
     const onTouchEnd = (event: TouchEvent) => {
       const touch = event.changedTouches[0]
-      if (!touchStart || !touch) return
-      const dx = touch.clientX - touchStart.x
-      const dy = touch.clientY - touchStart.y
+      const start = touchStart
       touchStart = null
-      if (locked()) return
+      if (!start?.atTop || !touch || !atTop() || locked()) return
+      const dx = touch.clientX - start.x
+      const dy = touch.clientY - start.y
 
       if (Math.abs(dy) >= Math.abs(dx)) {
-        if (dy <= -SWIPE_PX) {
-          lock()
-          actions.current.forward()
-        } else if (dy >= SWIPE_PX) {
-          lock()
-          actions.current.backward()
-        }
-      } else if (dx <= -SWIPE_PX) {
+        if (Math.abs(dy) < SWIPE_PX || !wants(dy < 0)) return
         lock()
-        if (phaseRef.current === 'case') actions.current.next()
-      } else if (dx >= SWIPE_PX) {
+        if (dy < 0) actions.current.forward()
+        else actions.current.backward()
+      } else if (Math.abs(dx) >= SWIPE_PX && phaseRef.current === 'case') {
         lock()
-        actions.current.backward()
+        if (dx < 0) actions.current.next()
+        else actions.current.backward()
       }
     }
 
+    window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('wheel', onWheel, { passive: false })
     window.addEventListener('keydown', onKey)
     window.addEventListener('touchstart', onTouchStart, { passive: true })
     window.addEventListener('touchmove', onTouchMove, { passive: false })
     window.addEventListener('touchend', onTouchEnd, { passive: true })
     return () => {
+      window.removeEventListener('scroll', onScroll)
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('touchstart', onTouchStart)
@@ -804,182 +855,240 @@ export function Haldoren() {
   }
 
   return (
-    <div
-      ref={rootRef}
-      className={`hd${phase === 'case' ? ' is-case' : ''}${busy ? ' busy' : ''}`}
-    >
-      <div ref={stageRef} className={`hd-stage${inCase ? ' m-case' : ''}`}>
-        <div
-          ref={frameRef}
-          className={`hd-frame ${mobile ? 'm-fade' : 'd-fade'}${inCase ? ' m-case' : ''}`}
-        >
-          <img
-            ref={plateRef}
-            className="hd-plate"
-            src={ASSETS.plate}
-            alt="Prince Owusu in a black leather jacket, on a retro phone and holding an open laptop"
-            decoding="async"
-            fetchPriority="high"
-          />
-          {!motionPaused && (
-            <div className="hd-dust" aria-hidden="true">
-              <Particles
-                className="absolute inset-0"
-                particleCount={110}
-                particleSpread={11}
-                speed={0.06}
-                particleColors={['#ffffff', '#cfeee0']}
-                alphaParticles
-                particleBaseSize={70}
-                sizeRandomness={1}
-                cameraDistance={20}
-                moveParticlesOnHover={false}
-                disableRotation
-              />
+    <MotionPauseScope when={offscreen}>
+      <section
+        id="home"
+        ref={rootRef}
+        className={`hd${phase === 'case' ? ' is-case' : ''}${busy ? ' busy' : ''}`}
+      >
+        <div ref={stageRef} className={`hd-stage${inCase ? ' m-case' : ''}`}>
+          <div
+            ref={frameRef}
+            className={`hd-frame ${mobile ? 'm-fade' : 'd-fade'}${inCase ? ' m-case' : ''}`}
+          >
+            <img
+              ref={plateRef}
+              className="hd-plate"
+              src={ASSETS.plate}
+              alt="Prince Owusu in a black leather jacket, on a retro phone and holding an open laptop"
+              decoding="async"
+              fetchPriority="high"
+            />
+            {!motionPaused && (
+              <div className="hd-dust" aria-hidden="true">
+                <Particles
+                  className="absolute inset-0"
+                  particleCount={110}
+                  particleSpread={11}
+                  speed={0.06}
+                  particleColors={['#ffffff', '#cfeee0']}
+                  alphaParticles
+                  particleBaseSize={70}
+                  sizeRandomness={1}
+                  cameraDistance={20}
+                  moveParticlesOnHover={false}
+                  disableRotation
+                />
+              </div>
+            )}
+            <Wordmark
+              ref={wmRef}
+              gradientId="hd-wm-grad"
+              className={`hd-wm ${preClass}`}
+              variant="frame"
+            />
+            <img ref={cutRef} className="hd-cut" src={ASSETS.cut} alt="" decoding="async" />
+            <Badge
+              ref={badgeRef}
+              onHover={(event) => swingBadge(event.currentTarget.parentElement)}
+            />
+            <div ref={scriptRef} className={`hd-script ${preClass}`} aria-hidden="true">
+              {IDENTITY.role}
             </div>
-          )}
+            <video
+              ref={transRef}
+              className="hd-trans"
+              muted
+              playsInline
+              preload="auto"
+              aria-hidden="true"
+              onLoadedData={() => {
+                transReadyRef.current = true
+              }}
+            />
+            <img
+              ref={casePlateRef}
+              className="hd-caseplate"
+              src={ASSETS.casePlate}
+              alt=""
+              decoding="async"
+            />
+            <div ref={screenRef} className="hd-screen">
+              {CASES.map((study, i) => (
+                <img
+                  key={study.image}
+                  ref={(el) => {
+                    shotRefs.current[i] = el
+                  }}
+                  src={study.image}
+                  alt={`${study.title} homepage`}
+                  decoding="async"
+                />
+              ))}
+              <div ref={flashRef} className="hd-flash" />
+            </div>
+            <a
+              className="hd-screen-hit"
+              href={current.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open the live ${current.title} site in a new tab`}
+            />
+          </div>
+        </div>
+
+        <div className="hd-ui">
           <Wordmark
-            ref={wmRef}
-            gradientId="hd-wm-grad"
-            className={`hd-wm ${preClass}`}
-            variant="frame"
+            ref={mWmRef}
+            gradientId="hd-mwm-grad"
+            className={`hd-mwm hd-m ${preClass}`}
+            variant="mobile"
           />
-          <img ref={cutRef} className="hd-cut" src={ASSETS.cut} alt="" decoding="async" />
-          <Badge ref={badgeRef} onHover={(event) => swingBadge(event.currentTarget.parentElement)} />
-          <div ref={scriptRef} className={`hd-script ${preClass}`} aria-hidden="true">
+          <div ref={mScriptRef} className={`hd-mscript hd-m ${preClass}`} aria-hidden="true">
             {IDENTITY.role}
           </div>
-          <video
-            ref={transRef}
-            className="hd-trans"
-            muted
-            playsInline
-            preload="auto"
-            aria-hidden="true"
-            onLoadedData={() => {
-              transReadyRef.current = true
-            }}
-          />
-          <img ref={casePlateRef} className="hd-caseplate" src={ASSETS.casePlate} alt="" decoding="async" />
-          <div ref={screenRef} className="hd-screen">
-            {CASES.map((study, i) => (
-              <img
-                key={study.image}
-                ref={(el) => {
-                  shotRefs.current[i] = el
-                }}
-                src={study.image}
-                alt={`${study.title} homepage`}
-                decoding="async"
-              />
-            ))}
-            <div ref={flashRef} className="hd-flash" />
+          <div className="hd-mbadge hd-m">
+            <Badge
+              ref={mBadgeRef}
+              onHover={(event) => swingBadge(event.currentTarget.parentElement)}
+            />
           </div>
-          <a
-            className="hd-screen-hit"
-            href={current.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open the live ${current.title} site in a new tab`}
-          />
-        </div>
-      </div>
 
-      <div className="hd-ui">
-        <Wordmark ref={mWmRef} gradientId="hd-mwm-grad" className={`hd-mwm hd-m ${preClass}`} variant="mobile" />
-        <div ref={mScriptRef} className={`hd-mscript hd-m ${preClass}`} aria-hidden="true">
-          {IDENTITY.role}
-        </div>
-        <div className="hd-mbadge hd-m">
-          <Badge ref={mBadgeRef} onHover={(event) => swingBadge(event.currentTarget.parentElement)} />
-        </div>
+          <h1 className="sr-only">Prince Owusu, software developer portfolio</h1>
 
-        <h1 className="sr-only">Prince Owusu, software developer portfolio</h1>
-
-        <div ref={setTag(0)} className={`hd-slot hd-t1 ${preClass}`}>
-          <button type="button" className="hd-tag" onClick={() => void toHero()}>
-            my studio
-          </button>
-        </div>
-        <div ref={setTag(1)} className={`hd-slot hd-t2 ${preClass}`}>
-          <button type="button" className="hd-tag" onClick={() => void toCase()}>
-            portfolio
-          </button>
-        </div>
-        <div ref={setTag(2)} className={`hd-slot hd-t3 ${preClass}`}>
-          <a href={CONTACT.email} className="hd-tag">
-            contacts
-          </a>
-        </div>
-        <div ref={setTag(3)} className={`hd-slot hd-t4 ${preClass}`}>
-          <ElectricBorder color="#cfeee0" speed={0.8} chaos={0.05} borderRadius={4} compact={mobile}>
-            <a href={CONTACT.whatsapp} className="hd-tag" target="_blank" rel="noopener noreferrer">
-              discuss a project
+          <div ref={setTag(0)} className={`hd-slot hd-t1 ${preClass}`}>
+            <button type="button" className="hd-tag" onClick={() => void toHero()}>
+              my studio
+            </button>
+          </div>
+          <div ref={setTag(1)} className={`hd-slot hd-t2 ${preClass}`}>
+            <button
+              type="button"
+              className="hd-tag"
+              onClick={() => {
+                if (phaseRef.current === 'case') goToSection('projects')
+                else void toCase()
+              }}
+            >
+              portfolio
+            </button>
+          </div>
+          <div ref={setTag(2)} className={`hd-slot hd-t3 ${preClass}`}>
+            <a href={CONTACT.email} className="hd-tag">
+              contacts
             </a>
-          </ElectricBorder>
-        </div>
-
-        <button type="button" className="hd-logo" onClick={() => void toHero()}>
-          {IDENTITY.name}
-        </button>
-
-        <div ref={hintRef} className={`hd-hint ${preClass}`}>
-          <span className="line" aria-hidden="true" />
-          scroll into the work
-        </div>
-
-        <div ref={ticketRef} className="hd-ticket" aria-live="polite">
-          <i className="hd-hole a" />
-          <i className="hd-hole b" />
-          <i className="hd-hole c" />
-          <i className="hd-hole d" />
-          <h2>{current.title}</h2>
-          <div className="hd-rows">
-            {current.rows.map((row) => (
-              <div key={row}>{row}</div>
-            ))}
           </div>
-        </div>
-
-        <div ref={descRef} className="hd-desc">
-          <div className="k">{current.key}</div>
-          <p>{current.text}</p>
-          <div className="num">
-            {pad2(index + 1)} / {pad2(CASES.length)}
+          <div ref={setTag(3)} className={`hd-slot hd-t4 ${preClass}`}>
+            <ElectricBorder
+              color="#cfeee0"
+              speed={0.8}
+              chaos={0.05}
+              borderRadius={4}
+              compact={mobile}
+            >
+              <a
+                href={CONTACT.whatsapp}
+                className="hd-tag"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                discuss a project
+              </a>
+            </ElectricBorder>
           </div>
-        </div>
 
-        <button
-          type="button"
-          className={`hd-case-btn prev${index === 0 && CASES.length > 1 ? ' dim' : ''}`}
-          onClick={() => actions.current.prev()}
-        >
-          <span className="c">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M19 12H5M11 6l-6 6 6 6" />
-            </svg>
-          </span>
-          <span>
-            {CASES.length > 1 ? 'previous' : 'back to'} <br />
-            {CASES.length > 1 ? 'case' : 'studio'}
-          </span>
-        </button>
-        {CASES.length > 1 && (
-        <button type="button" className="hd-case-btn next" onClick={() => actions.current.next()}>
-          <ElectricBorder color="#cfeee0" speed={0.8} chaos={0.05} borderRadius={999} compact>
+          <button type="button" className="hd-logo" onClick={() => void toHero()}>
+            {IDENTITY.name}
+          </button>
+
+          <div ref={hintRef} className={`hd-hint ${preClass}`}>
+            <span className="line" aria-hidden="true" />
+            scroll into the work
+          </div>
+
+          <div ref={ticketRef} className="hd-ticket" aria-live="polite">
+            <i className="hd-hole a" />
+            <i className="hd-hole b" />
+            <i className="hd-hole c" />
+            <i className="hd-hole d" />
+            <h2>{current.title}</h2>
+            <div className="hd-rows">
+              {current.rows.map((row) => (
+                <div key={row}>{row}</div>
+              ))}
+            </div>
+          </div>
+
+          <div ref={descRef} className="hd-desc">
+            <div className="k">{current.key}</div>
+            <p>{current.text}</p>
+            {CASES.length > 1 && (
+              <div className="num">
+                {pad2(index + 1)} / {pad2(CASES.length)}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={`hd-case-btn prev${index === 0 && CASES.length > 1 ? ' dim' : ''}`}
+            onClick={() => actions.current.prev()}
+          >
             <span className="c">
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12h14M13 6l6 6-6 6" />
+                <path d="M19 12H5M11 6l-6 6 6 6" />
               </svg>
             </span>
-          </ElectricBorder>
-          <span>
-            next <br />
-            case
-          </span>
-        </button>
-        )}
-      </div>
-    </div>
+            <span>
+              {CASES.length > 1 ? 'previous' : 'back to'} <br />
+              {CASES.length > 1 ? 'case' : 'studio'}
+            </span>
+          </button>
+          {CASES.length > 1 ? (
+            <button
+              type="button"
+              className="hd-case-btn next"
+              onClick={() => actions.current.next()}
+            >
+              <ElectricBorder color="#cfeee0" speed={0.8} chaos={0.05} borderRadius={999} compact>
+                <span className="c">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </span>
+              </ElectricBorder>
+              <span>
+                next <br />
+                case
+              </span>
+            </button>
+          ) : (
+            <button type="button" className="hd-case-btn next" onClick={() => goToSection('about')}>
+              <ElectricBorder color="#cfeee0" speed={0.8} chaos={0.05} borderRadius={999} compact>
+                <span className="c">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M6 13l6 6 6-6" />
+                  </svg>
+                </span>
+              </ElectricBorder>
+              <span>
+                see <br />
+                more
+              </span>
+            </button>
+          )}
+        </div>
+      </section>
+    </MotionPauseScope>
   )
 }

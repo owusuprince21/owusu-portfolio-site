@@ -47,6 +47,16 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   return <MotionContext.Provider value={value}>{children}</MotionContext.Provider>
 }
 
+/** Pauses decorative motion for one subtree, for example while it is scrolled out of view. */
+export function MotionPauseScope({ when, children }: { when: boolean; children: ReactNode }) {
+  const parent = useContext(MotionContext)
+  const value = useMemo(
+    () => ({ paused: parent.paused || when, toggle: parent.toggle }),
+    [parent, when]
+  )
+  return <MotionContext.Provider value={value}>{children}</MotionContext.Provider>
+}
+
 export function useMotionPaused(): boolean {
   return useContext(MotionContext).paused
 }
