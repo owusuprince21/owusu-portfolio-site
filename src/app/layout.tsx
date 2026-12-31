@@ -9,7 +9,7 @@ const inter = Inter({
 })
 
 /** Public address used in link previews. Read at build time. */
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://prowusu.duckdns.org'
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://prince-owusu.online'
 
 export const metadata: Metadata = {
   title: 'Prince Owusu - Software Developer Portfolio',
