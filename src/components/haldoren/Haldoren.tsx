@@ -33,8 +33,21 @@ type Phase = 'hero' | 'diving' | 'case' | 'returning'
 
 const LOCK_MS = 900
 const SWIPE_PX = 40
-/** Share of the hero height over which the laptop lid closes. */
-const LID_TRAVEL = 0.62
+/** Scroll distance per project, and the extra pinned distance after the last one, in hero heights. */
+const STEP = 0.46
+const TAIL = 0.22
+/** The lid starts folding just after the last project and is shut while the hero leaves. */
+const LID_START = 0.05
+const LID_LENGTH = 0.7
+/** How quickly the picture catches up with the scroll position. Higher is tighter. */
+const FOLLOW = 8
+/** Without scrolling for this long, a half finished change of project completes by itself. */
+const IDLE_MS = 160
+
+function smoothstep(value: number): number {
+  const t = Math.min(1, Math.max(0, value))
+  return t * t * (3 - 2 * t)
+}
 const WHEEL_MIN = 18
 
 /** Ignore upward scrolls at the top for this long after the page was still scrolling. */
@@ -80,7 +93,8 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
   const casePlateRef = useRef<HTMLDivElement>(null)
   const screenRef = useRef<HTMLDivElement>(null)
   const flashRef = useRef<HTMLDivElement>(null)
-  const shotRefs = useRef<(HTMLImageElement | null)[]>([])
+  const trackRef = useRef<HTMLElement>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
   const wmRef = useRef<SVGSVGElement>(null)
   const mWmRef = useRef<SVGSVGElement>(null)
   const scriptRef = useRef<HTMLDivElement>(null)
@@ -101,6 +115,11 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
   const swayRef = useRef<Animation[]>([])
   const heroOutRef = useRef<Animation[]>([])
   const lockUntilRef = useRef(0)
+  /** Smoothed scroll state: position in the project strip, and how far the lid is closed. */
+  const viewRef = useRef({ position: 0, lid: 0, frame: 0, lastScrollAt: 0 })
+  const captionBusyRef = useRef(false)
+  /** Set while a button scrolls past the hero, so passing through it does not start the dive. */
+  const jumpingRef = useRef(false)
 
   const setPhase = useCallback((next: Phase) => {
     phaseRef.current = next
@@ -376,10 +395,88 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     )
   }, [])
 
+  /* ---------------------------------------------------------------- scroll to projects */
+
+  /** Where the strip and the lid belong for the current scroll position. */
+  const target = useCallback(
+    (idle = false) => {
+      const height = rootRef.current?.clientHeight ?? window.innerHeight
+      const steps = Math.min(lastCase, Math.max(0, window.scrollY / (height * STEP)))
+      const whole = Math.floor(steps)
+      // Each project rests for a while before the next one slides in.
+      const position = whole + smoothstep((steps - whole - 0.14) / 0.72)
+      const beyond = window.scrollY / height - lastCase * STEP - LID_START
+      return {
+        position: idle || reducedRef.current ? Math.round(position) : position,
+        lid: reducedRef.current ? 0 : smoothstep(beyond / LID_LENGTH),
+      }
+    },
+    [lastCase]
+  )
+
+  const place = useCallback((next: { position: number; lid: number }) => {
+    viewRef.current.position = next.position
+    viewRef.current.lid = next.lid
+    if (stripRef.current) {
+      stripRef.current.style.transform = `translate3d(0, ${-next.position * 100}%, 0)`
+    }
+    rootRef.current?.style.setProperty('--lid', next.lid.toFixed(4))
+  }, [])
+
+  /** Swaps ticket and description, always ending on the project that is on the screen. */
+  const syncCaption = useCallback(async () => {
+    if (captionBusyRef.current) return
+    captionBusyRef.current = true
+    for (;;) {
+      const wanted = Math.round(viewRef.current.position)
+      if (phaseRef.current !== 'case' || wanted === indexRef.current) break
+      await caseOut()
+      if (phaseRef.current !== 'case') break
+      const latest = Math.round(viewRef.current.position)
+      indexRef.current = latest
+      flushSync(() => setIndexState(latest))
+      caseIn(false)
+      await wait(reducedRef.current ? 0 : 220)
+    }
+    captionBusyRef.current = false
+  }, [caseIn, caseOut])
+
+  /** Eases the picture towards the scroll position until both agree. */
+  const follow = useCallback(() => {
+    const view = viewRef.current
+    if (view.frame) return
+    let last = performance.now()
+
+    const tick = (now: number) => {
+      view.frame = 0
+      if (phaseRef.current !== 'case') return
+      const idle = Date.now() - view.lastScrollAt > IDLE_MS
+      const goal = target(idle)
+      const share = reducedRef.current
+        ? 1
+        : 1 - Math.exp((-FOLLOW * Math.min(50, now - last)) / 1000)
+      last = now
+      const near =
+        Math.abs(goal.position - view.position) < 0.001 && Math.abs(goal.lid - view.lid) < 0.001
+      place(
+        near
+          ? goal
+          : {
+              position: view.position + (goal.position - view.position) * share,
+              lid: view.lid + (goal.lid - view.lid) * share,
+            }
+      )
+      void syncCaption()
+      if (!near || !idle) view.frame = requestAnimationFrame(tick)
+    }
+    view.frame = requestAnimationFrame(tick)
+  }, [place, syncCaption, target])
+
   /* ---------------------------------------------------------------- hero to laptop */
 
   const arriveCase = useCallback(async () => {
     const rm = reducedRef.current
+    place(target())
     setPhase('case')
     plateRef.current?.style.setProperty('visibility', 'hidden')
     cutRef.current?.style.setProperty('opacity', '0')
@@ -388,23 +485,13 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     if (screenRef.current) screenRef.current.style.opacity = '1'
     flash(0.55, 600)
 
-    const first = shotRefs.current[0]
-    clearAnimations(first)
-    play(
-      first,
-      [
-        { opacity: 0, transform: 'scale(1.06)' },
-        { opacity: 1, transform: 'scale(1)' },
-      ],
-      { duration: 700 },
-      rm
-    )
     caseIn(true)
 
-    await wait(rm ? 0 : 700)
+    await wait(rm ? 0 : 400)
     setBusy(false)
     stopGlide()
-  }, [caseIn, flash, setBusy, setPhase, stopGlide])
+    follow()
+  }, [caseIn, flash, follow, place, setBusy, setPhase, stopGlide, target])
 
   const toCase = useCallback(async () => {
     if (busyRef.current || phaseRef.current !== 'hero') return
@@ -521,55 +608,39 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
 
   /* ---------------------------------------------------------------- cases */
 
-  const swapTo = useCallback(
-    async (target: number) => {
-      if (busyRef.current || phaseRef.current !== 'case') return
-      setBusy(true)
-      const rm = reducedRef.current
-      const previous = indexRef.current
-      const oldShot = shotRefs.current[previous]
-
-      await Promise.all([
-        caseOut(),
-        settled(
-          play(oldShot, [{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }, rm)
-        ),
-      ])
-      flash(0.35, 420)
-
-      flushSync(() => setIndexState(target))
-      indexRef.current = target
-
-      if (isMobile(measure(rootRef.current))) {
-        setGlide(0.5)
-        applyPose('case')
-      }
-
-      const next = shotRefs.current[target]
-      clearAnimations(next)
-      play(
-        next,
-        [
-          { opacity: 0, transform: 'scale(1.04)' },
-          { opacity: 1, transform: 'scale(1)' },
-        ],
-        { duration: 500 },
-        rm
+  /** Shows the laptop without the dive, for visitors who arrive from below the hero. */
+  const showCaseNow = useCallback(() => {
+    swayRef.current.forEach((animation) => animation.cancel())
+    swayRef.current = []
+    heroOutRef.current = present(
+      [...wordmarks(), ...scripts(), ...badges()].map((el) =>
+        play(el, [{ opacity: 0 }, { opacity: 0 }], { fill: 'forwards' }, true)
       )
-      caseIn(false)
-
-      await wait(rm ? 0 : 520)
-      stopGlide()
-      setBusy(false)
-    },
-    [applyPose, caseIn, caseOut, flash, setBusy, setGlide, stopGlide]
-  )
+    )
+    setPhase('case')
+    stopGlide()
+    applyPose('case')
+    plateRef.current?.style.setProperty('visibility', 'hidden')
+    cutRef.current?.style.setProperty('opacity', '0')
+    for (const layer of [casePlateRef.current, screenRef.current]) {
+      clearAnimations(layer)
+      if (layer) layer.style.opacity = '1'
+    }
+    place(target())
+    const shown = Math.round(viewRef.current.position)
+    indexRef.current = shown
+    setIndexState(shown)
+    caseIn(false)
+    follow()
+  }, [applyPose, badges, caseIn, follow, place, scripts, setPhase, stopGlide, target, wordmarks])
 
   const toHero = useCallback(async () => {
     if (busyRef.current || phaseRef.current !== 'case') return
     setBusy(true)
     const rm = reducedRef.current
 
+    // The hero is pinned here, so going to the top of the page is not visible.
+    window.scrollTo({ top: 0, behavior: 'instant' })
     void caseOut()
     const screen = screenRef.current
     clearAnimations(screen)
@@ -588,6 +659,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     play(cut, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 150 }, rm)
 
     clearAnimations(casePlate)
+    casePlate?.style.removeProperty('opacity')
     play(
       casePlate,
       [
@@ -611,41 +683,44 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     await wait(rm ? 0 : 250)
     await heroIn()
     await wait(rm ? 0 : 750)
+    indexRef.current = 0
+    setIndexState(0)
     setPhase('hero')
     stopGlide()
     setBusy(false)
   }, [applyPose, caseOut, heroIn, setBusy, setGlide, setPhase, stopGlide])
 
   const goToSection = useCallback((id: string) => {
+    jumpingRef.current = true
     document
       .getElementById(id)
       ?.scrollIntoView({ behavior: reducedRef.current ? 'auto' : 'smooth', block: 'start' })
   }, [])
 
-  const next = useCallback(() => {
-    if (indexRef.current >= lastCase) goToSection('about')
-    else void swapTo(indexRef.current + 1)
-  }, [goToSection, lastCase, swapTo])
+  /** Keyboard steps: one project at a time, then on to the next section. */
+  const step = useCallback(
+    (direction: 1 | -1) => {
+      const height = rootRef.current?.clientHeight ?? window.innerHeight
+      const from = Math.round(target().position)
+      const to = from + direction
+      if (to > lastCase) {
+        goToSection('about')
+        return
+      }
+      if (to < 0) {
+        void toHero()
+        return
+      }
+      window.scrollTo({
+        top: to * height * STEP,
+        behavior: reducedRef.current ? 'instant' : 'smooth',
+      })
+    },
+    [goToSection, lastCase, target, toHero]
+  )
 
-  const prev = useCallback(() => {
-    if (indexRef.current === 0) {
-      void toHero()
-      return
-    }
-    void swapTo(indexRef.current - 1)
-  }, [swapTo, toHero])
-
-  const forward = useCallback(() => {
-    if (phaseRef.current === 'hero') void toCase()
-    else if (phaseRef.current === 'case') next()
-  }, [next, toCase])
-
-  const backward = useCallback(() => {
-    if (phaseRef.current === 'case') prev()
-  }, [prev])
-
-  const actions = useRef({ forward, backward, next, prev })
-  actions.current = { forward, backward, next, prev }
+  const actions = useRef({ step, toCase, toHero, showCaseNow, follow })
+  actions.current = { step, toCase, toHero, showCaseNow, follow }
 
   /* ---------------------------------------------------------------- lifecycle */
 
@@ -732,70 +807,54 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
   }, [])
 
   /*
-   * The hero takes scroll input only at the very top of the page, and only when it has a step to
-   * play. Everything else is left to native scrolling, so the sections below are reachable.
+   * Projects and lid follow native scrolling while the hero is pinned. Input is taken over only at
+   * the very top of the page, to play the dive into the laptop and the way back out.
    */
   useEffect(() => {
     let touchStart: { x: number; y: number; atTop: boolean } | null = null
-    let lastScrollAt = 0
+    let settle = 0
 
     const atTop = () => window.scrollY <= 0
     const locked = () => Date.now() < lockUntilRef.current
-    const lock = () => {
+    const enter = (down: boolean) => {
+      if (busyRef.current || locked()) return
       lockUntilRef.current = Date.now() + LOCK_MS
+      if (down) void actions.current.toCase()
+      else void actions.current.toHero()
     }
 
-    /** Whether the hero has something to do in this direction. */
-    const wants = (down: boolean) => {
-      if (!atTop()) return false
-      if (busyRef.current) return true
-      if (phaseRef.current === 'hero') return down
-      return down ? indexRef.current < lastCase : true
-    }
+    /** Whether the top of the page has an animation to play in this direction. */
+    const wants = (down: boolean) =>
+      atTop() && (busyRef.current || (phaseRef.current === 'hero' ? down : !down))
 
-    /** Folds the laptop lid as the hero scrolls away, and opens it again on the way back. */
-    const updateLid = () => {
-      const root = rootRef.current
-      if (!root) return
-      const closing = phaseRef.current === 'case' && !reducedRef.current
-      const progress = closing ? window.scrollY / (root.clientHeight * LID_TRAVEL) : 0
-      root.style.setProperty('--lid', Math.min(1, Math.max(0, progress)).toFixed(4))
+    /** Keeps the scene right when the page is scrolled past the hero without the dive. */
+    const reconcile = () => {
+      if (phaseRef.current !== 'hero' || busyRef.current || atTop()) return
+      const track = trackRef.current
+      if (!track) return
+      if (window.scrollY >= track.offsetHeight) actions.current.showCaseNow()
+      else if (!jumpingRef.current) void actions.current.toCase()
     }
 
     const onScroll = () => {
-      lastScrollAt = Date.now()
-      updateLid()
-    }
-
-    let lastWheelAt = 0
-    let lastWheelSize = 0
-    let lastStepAt = 0
-
-    /** Tells a new wheel gesture from the fading momentum of the previous one. */
-    const isFreshWheel = (size: number) => {
-      const now = Date.now()
-      const fresh = now - lastWheelAt > 160 || (size >= 40 && size >= lastWheelSize)
-      lastWheelAt = now
-      lastWheelSize = size
-      return fresh
+      viewRef.current.lastScrollAt = Date.now()
+      actions.current.follow()
+      reconcile()
+      window.clearTimeout(settle)
+      settle = window.setTimeout(() => {
+        jumpingRef.current = false
+        reconcile()
+      }, 250)
     }
 
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.deltaY === 0) return
       const down = event.deltaY > 0
-      const fresh = isFreshWheel(Math.abs(event.deltaY))
-      if (!wants(down)) {
-        // Momentum left over from the last project must not carry the page away from it.
-        if (atTop() && !fresh && Date.now() - lastStepAt < 2500) event.preventDefault()
-        return
-      }
+      if (!wants(down)) return
       event.preventDefault()
-      if (!fresh || Math.abs(event.deltaY) < WHEEL_MIN || locked() || busyRef.current) return
-      if (!down && Date.now() - lastScrollAt < TOP_SETTLE_MS) return
-      lock()
-      lastStepAt = Date.now()
-      if (down) actions.current.forward()
-      else actions.current.backward()
+      if (Math.abs(event.deltaY) < WHEEL_MIN) return
+      if (!down && Date.now() - viewRef.current.lastScrollAt < TOP_SETTLE_MS) return
+      enter(down)
     }
 
     const onKey = (event: KeyboardEvent) => {
@@ -807,18 +866,18 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
       ) {
         return
       }
-      const down = ['ArrowDown', 'PageDown', ' '].includes(event.key)
-      const up = ['ArrowUp', 'PageUp'].includes(event.key)
-      if (down || up) {
-        if (!wants(down)) return
-        event.preventDefault()
-        if (down) actions.current.forward()
-        else actions.current.backward()
-        return
-      }
-      if (!atTop() || phaseRef.current !== 'case') return
-      if (event.key === 'ArrowRight') actions.current.next()
-      if (event.key === 'ArrowLeft') actions.current.backward()
+      const down = ['ArrowDown', 'ArrowRight', 'PageDown', ' '].includes(event.key)
+      const up = ['ArrowUp', 'ArrowLeft', 'PageUp'].includes(event.key)
+      if (!down && !up) return
+
+      const track = trackRef.current
+      const pinned = track !== null && window.scrollY < track.offsetHeight - window.innerHeight
+      if (!pinned) return
+      event.preventDefault()
+      if (busyRef.current) return
+      if (phaseRef.current === 'hero') {
+        if (down) enter(true)
+      } else actions.current.step(down ? 1 : -1)
     }
 
     const onTouchStart = (event: TouchEvent) => {
@@ -843,23 +902,15 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
       const touch = event.changedTouches[0]
       const start = touchStart
       touchStart = null
-      if (!start?.atTop || !touch || !atTop() || locked()) return
+      if (!start?.atTop || !touch || !atTop()) return
       const dx = touch.clientX - start.x
       const dy = touch.clientY - start.y
-
-      if (Math.abs(dy) >= Math.abs(dx)) {
-        if (Math.abs(dy) < SWIPE_PX || !wants(dy < 0)) return
-        lock()
-        if (dy < 0) actions.current.forward()
-        else actions.current.backward()
-      } else if (Math.abs(dx) >= SWIPE_PX && phaseRef.current === 'case') {
-        lock()
-        if (dx < 0) actions.current.next()
-        else actions.current.backward()
-      }
+      if (Math.abs(dy) < Math.max(SWIPE_PX, Math.abs(dx)) || !wants(dy < 0)) return
+      enter(dy < 0)
     }
 
-    updateLid()
+    const view = viewRef.current
+    reconcile()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('wheel', onWheel, { passive: false })
     window.addEventListener('keydown', onKey)
@@ -867,6 +918,9 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     window.addEventListener('touchmove', onTouchMove, { passive: false })
     window.addEventListener('touchend', onTouchEnd, { passive: true })
     return () => {
+      window.clearTimeout(settle)
+      cancelAnimationFrame(view.frame)
+      view.frame = 0
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKey)
@@ -874,13 +928,12 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('touchend', onTouchEnd)
     }
-  }, [lastCase])
+  }, [])
 
   /* ---------------------------------------------------------------- render */
 
   const inCase = phase === 'diving' || phase === 'case'
   const current = cases[index]
-  const isLast = index === lastCase
   const preClass = pre ? 'pre' : ''
   const setTag = (slot: number) => (el: HTMLElement | null) => {
     tagRefs.current[slot] = el
@@ -890,219 +943,201 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     <MotionPauseScope when={offscreen}>
       <section
         id="home"
-        ref={rootRef}
-        className={`hd${phase === 'case' ? ' is-case' : ''}${busy ? ' busy' : ''}`}
+        ref={trackRef}
+        className="hd-track"
+        style={{ '--track': 1 + lastCase * STEP + TAIL } as CSSProperties}
       >
-        <div ref={stageRef} className={`hd-stage${inCase ? ' m-case' : ''}`}>
-          <div
-            ref={frameRef}
-            className={`hd-frame ${mobile ? 'm-fade' : 'd-fade'}${inCase ? ' m-case' : ''}`}
-          >
-            <img
-              ref={plateRef}
-              className="hd-plate"
-              src={ASSETS.plate}
-              alt="Prince Owusu in a black leather jacket, on a retro phone and holding an open laptop"
-              decoding="async"
-              fetchPriority="high"
-            />
-            {!motionPaused && (
-              <div className="hd-dust" aria-hidden="true">
-                <Particles
-                  className="absolute inset-0"
-                  particleCount={110}
-                  particleSpread={11}
-                  speed={0.06}
-                  particleColors={['#ffffff', '#cfeee0']}
-                  alphaParticles
-                  particleBaseSize={70}
-                  sizeRandomness={1}
-                  cameraDistance={20}
-                  moveParticlesOnHover={false}
-                  disableRotation
-                />
+        <div
+          ref={rootRef}
+          className={`hd${phase === 'case' ? ' is-case' : ''}${busy ? ' busy' : ''}`}
+        >
+          <div ref={stageRef} className={`hd-stage${inCase ? ' m-case' : ''}`}>
+            <div
+              ref={frameRef}
+              className={`hd-frame ${mobile ? 'm-fade' : 'd-fade'}${inCase ? ' m-case' : ''}`}
+            >
+              <img
+                ref={plateRef}
+                className="hd-plate"
+                src={ASSETS.plate}
+                alt="Prince Owusu in a black leather jacket, on a retro phone and holding an open laptop"
+                decoding="async"
+                fetchPriority="high"
+              />
+              {!motionPaused && (
+                <div className="hd-dust" aria-hidden="true">
+                  <Particles
+                    className="absolute inset-0"
+                    particleCount={110}
+                    particleSpread={11}
+                    speed={0.06}
+                    particleColors={['#ffffff', '#cfeee0']}
+                    alphaParticles
+                    particleBaseSize={70}
+                    sizeRandomness={1}
+                    cameraDistance={20}
+                    moveParticlesOnHover={false}
+                    disableRotation
+                  />
+                </div>
+              )}
+              <Wordmark
+                ref={wmRef}
+                gradientId="hd-wm-grad"
+                className={`hd-wm ${preClass}`}
+                variant="frame"
+              />
+              <img ref={cutRef} className="hd-cut" src={ASSETS.cut} alt="" decoding="async" />
+              <Badge ref={badgeRef} />
+              <div ref={scriptRef} className={`hd-script ${preClass}`} aria-hidden="true">
+                {IDENTITY.role}
               </div>
-            )}
+              <video
+                ref={transRef}
+                className="hd-trans"
+                muted
+                playsInline
+                preload="auto"
+                aria-hidden="true"
+                onLoadedData={() => {
+                  transReadyRef.current = true
+                }}
+              />
+              <div ref={casePlateRef} className="hd-laptop">
+                <img className="hd-laptop-base" src={ASSETS.laptopBase} alt="" decoding="async" />
+                <div className="hd-lid">
+                  <img src={ASSETS.laptopLid} alt="" decoding="async" />
+                  <div ref={screenRef} className="hd-screen">
+                    <div ref={stripRef} className="hd-strip">
+                      {cases.map((study) => (
+                        <img
+                          key={study.id}
+                          src={study.image}
+                          alt={`${study.title} homepage`}
+                          decoding="async"
+                        />
+                      ))}
+                    </div>
+                    <div ref={flashRef} className="hd-flash" />
+                  </div>
+                  {current.url ? (
+                    <a
+                      className="hd-screen-hit"
+                      href={current.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Open the live ${current.title} site in a new tab`}
+                    />
+                  ) : null}
+                </div>
+                <div className="hd-lid-edge" />
+              </div>
+            </div>
+          </div>
+
+          <div className="hd-ui">
             <Wordmark
-              ref={wmRef}
-              gradientId="hd-wm-grad"
-              className={`hd-wm ${preClass}`}
-              variant="frame"
+              ref={mWmRef}
+              gradientId="hd-mwm-grad"
+              className={`hd-mwm hd-m ${preClass}`}
+              variant="mobile"
             />
-            <img ref={cutRef} className="hd-cut" src={ASSETS.cut} alt="" decoding="async" />
-            <Badge ref={badgeRef} />
-            <div ref={scriptRef} className={`hd-script ${preClass}`} aria-hidden="true">
+            <div ref={mScriptRef} className={`hd-mscript hd-m ${preClass}`} aria-hidden="true">
               {IDENTITY.role}
             </div>
-            <video
-              ref={transRef}
-              className="hd-trans"
-              muted
-              playsInline
-              preload="auto"
-              aria-hidden="true"
-              onLoadedData={() => {
-                transReadyRef.current = true
-              }}
-            />
-            <div ref={casePlateRef} className="hd-laptop">
-              <img className="hd-laptop-base" src={ASSETS.laptopBase} alt="" decoding="async" />
-              <div className="hd-lid">
-                <img src={ASSETS.laptopLid} alt="" decoding="async" />
-                <div ref={screenRef} className="hd-screen">
-                  {cases.map((study, i) => (
-                    <img
-                      key={study.id}
-                      ref={(el) => {
-                        shotRefs.current[i] = el
-                      }}
-                      src={study.image}
-                      alt={`${study.title} homepage`}
-                      decoding="async"
-                    />
-                  ))}
-                  <div ref={flashRef} className="hd-flash" />
-                </div>
-                {current.url ? (
-                  <a
-                    className="hd-screen-hit"
-                    href={current.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Open the live ${current.title} site in a new tab`}
-                  />
-                ) : null}
-              </div>
-              <div className="hd-lid-edge" />
+            <div className="hd-mbadge hd-m">
+              <Badge ref={mBadgeRef} />
             </div>
-          </div>
-        </div>
 
-        <div className="hd-ui">
-          <Wordmark
-            ref={mWmRef}
-            gradientId="hd-mwm-grad"
-            className={`hd-mwm hd-m ${preClass}`}
-            variant="mobile"
-          />
-          <div ref={mScriptRef} className={`hd-mscript hd-m ${preClass}`} aria-hidden="true">
-            {IDENTITY.role}
-          </div>
-          <div className="hd-mbadge hd-m">
-            <Badge ref={mBadgeRef} />
-          </div>
+            <h1 className="sr-only">Prince Owusu, software developer portfolio</h1>
 
-          <h1 className="sr-only">Prince Owusu, software developer portfolio</h1>
-
-          <div ref={setTag(0)} className={`hd-slot hd-t1 ${preClass}`}>
-            <button type="button" className="hd-tag" onClick={() => void toHero()}>
-              my studio
-            </button>
-          </div>
-          <div ref={setTag(1)} className={`hd-slot hd-t2 ${preClass}`}>
-            <button
-              type="button"
-              className="hd-tag"
-              onClick={() => {
-                if (phaseRef.current === 'case') goToSection('projects')
-                else void toCase()
-              }}
-            >
-              portfolio
-            </button>
-          </div>
-          <div ref={setTag(2)} className={`hd-slot hd-t3 ${preClass}`}>
-            <a
-              href="#contact"
-              className="hd-tag"
-              onClick={(event) => {
-                event.preventDefault()
-                // On small screens the form sits below the contact details, so go straight to it.
-                goToSection(mobile ? 'contact-form' : 'contact')
-              }}
-            >
-              contacts
-            </a>
-          </div>
-          <div ref={setTag(3)} className={`hd-slot hd-t4 ${preClass}`}>
-            <ElectricBorder
-              color="#cfeee0"
-              speed={0.8}
-              chaos={0.05}
-              borderRadius={4}
-              compact={mobile}
-            >
-              <a
-                href={CONTACT.whatsapp}
+            <div ref={setTag(0)} className={`hd-slot hd-t1 ${preClass}`}>
+              <button type="button" className="hd-tag" onClick={() => void toHero()}>
+                my studio
+              </button>
+            </div>
+            <div ref={setTag(1)} className={`hd-slot hd-t2 ${preClass}`}>
+              <button
+                type="button"
                 className="hd-tag"
-                target="_blank"
-                rel="noopener noreferrer"
+                onClick={() => {
+                  if (phaseRef.current === 'case') goToSection('projects')
+                  else void toCase()
+                }}
               >
-                discuss a project
+                portfolio
+              </button>
+            </div>
+            <div ref={setTag(2)} className={`hd-slot hd-t3 ${preClass}`}>
+              <a
+                href="#contact"
+                className="hd-tag"
+                onClick={(event) => {
+                  event.preventDefault()
+                  // On small screens the form sits below the contact details, so go straight to it.
+                  goToSection(mobile ? 'contact-form' : 'contact')
+                }}
+              >
+                contacts
               </a>
-            </ElectricBorder>
-          </div>
+            </div>
+            <div ref={setTag(3)} className={`hd-slot hd-t4 ${preClass}`}>
+              <ElectricBorder
+                color="#cfeee0"
+                speed={0.8}
+                chaos={0.05}
+                borderRadius={4}
+                compact={mobile}
+              >
+                <a
+                  href={CONTACT.whatsapp}
+                  className="hd-tag"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  discuss a project
+                </a>
+              </ElectricBorder>
+            </div>
 
-          <button type="button" className="hd-logo" onClick={() => void toHero()}>
-            {IDENTITY.name}
-          </button>
+            <button type="button" className="hd-logo" onClick={() => void toHero()}>
+              {IDENTITY.name}
+            </button>
 
-          <div ref={hintRef} className={`hd-hint ${preClass}`}>
-            <span className="line" aria-hidden="true" />
-            scroll into the work
-          </div>
+            <div ref={hintRef} className={`hd-hint ${preClass}`}>
+              <span className="line" aria-hidden="true" />
+              scroll into the work
+            </div>
 
-          <div ref={ticketRef} className="hd-ticket" aria-live="polite">
-            <i className="hd-hole a" />
-            <i className="hd-hole b" />
-            <i className="hd-hole c" />
-            <i className="hd-hole d" />
-            <h2 style={{ '--chars': current.title.length } as CSSProperties}>{current.title}</h2>
-            <div className="hd-rows">
-              {current.rows.map((row) => (
-                <div key={row}>{row}</div>
+            <div ref={ticketRef} className="hd-ticket" aria-live="polite">
+              <i className="hd-hole a" />
+              <i className="hd-hole b" />
+              <i className="hd-hole c" />
+              <i className="hd-hole d" />
+              <h2 style={{ '--chars': current.title.length } as CSSProperties}>{current.title}</h2>
+              <div className="hd-rows">
+                {current.rows.map((row) => (
+                  <div key={row}>{row}</div>
+                ))}
+              </div>
+            </div>
+
+            <div ref={descRef} className="hd-desc">
+              <div className="k">{current.key}</div>
+              <p>{current.text}</p>
+              {cases.length > 1 && (
+                <div className="num">
+                  {pad2(index + 1)} / {pad2(cases.length)}
+                </div>
+              )}
+            </div>
+
+            <div className="hd-progress" aria-hidden="true">
+              {cases.map((study, i) => (
+                <i key={study.id} className={i === index ? 'on' : undefined} />
               ))}
             </div>
           </div>
-
-          <div ref={descRef} className="hd-desc">
-            <div className="k">{current.key}</div>
-            <p>{current.text}</p>
-            {cases.length > 1 && (
-              <div className="num">
-                {pad2(index + 1)} / {pad2(cases.length)}
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            className="hd-case-btn prev"
-            onClick={() => actions.current.prev()}
-          >
-            <span className="c">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M19 12H5M11 6l-6 6 6 6" />
-              </svg>
-            </span>
-            <span>
-              {index === 0 ? 'back to' : 'previous'} <br />
-              {index === 0 ? 'studio' : 'project'}
-            </span>
-          </button>
-          <button type="button" className="hd-case-btn next" onClick={() => actions.current.next()}>
-            <ElectricBorder color="#cfeee0" speed={0.8} chaos={0.05} borderRadius={999} compact>
-              <span className="c">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d={isLast ? 'M12 5v14M6 13l6 6 6-6' : 'M5 12h14M13 6l6 6-6 6'} />
-                </svg>
-              </span>
-            </ElectricBorder>
-            <span>
-              {isLast ? 'see' : 'next'} <br />
-              {isLast ? 'more' : 'project'}
-            </span>
-          </button>
         </div>
       </section>
     </MotionPauseScope>

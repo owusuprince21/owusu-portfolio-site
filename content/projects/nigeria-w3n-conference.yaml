@@ -3,7 +3,7 @@ excerpt: Official event site for the W3N Conference in Nigeria with agenda, spea
 description: >-
   A responsive conference website built with Next.js and TailwindCSS. Features include agenda
   scheduling, speaker bios, sponsor sections, and online ticket booking integration.
-image_url: public/images/projects/p1.webp
+image_url: public/images/projects/nigeria-w3n-conference.webp
 tags:
   - Next.js
   - TypeScript
