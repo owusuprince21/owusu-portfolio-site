@@ -136,6 +136,8 @@ body:has(.hd) {
 }
 
 .hd-plate,
+.hd-room,
+.hd-sky,
 .hd-trans,
 .hd-laptop-base {
   --o: 0px;
@@ -177,6 +179,51 @@ body:has(.hd) {
 }
 
 .hd-plate,
+/* Layers of the hero photo, shown only while the laptop is handed over. */
+.hd-room,
+.hd-sky,
+.hd-actors {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.hd[data-presenting] :is(.hd-room, .hd-sky, .hd-actors) {
+  visibility: visible;
+}
+
+.hd-room,
+.hd-actors img {
+  position: absolute;
+  left: 0;
+  top: -73.125px;
+  width: 1440px;
+  height: 956.25px;
+  max-width: none;
+}
+
+.hd-room {
+  --o: 73.125px;
+  --ob: 73.125px;
+}
+
+.hd-sky {
+  width: 1440px;
+  height: 810px;
+  max-width: none;
+}
+
+.hd-actors {
+  z-index: 4;
+  pointer-events: none;
+}
+
+/* Puts the origin of the transforms at the top left of the scene. */
+.hd-actors img {
+  transform-origin: 0 73.125px;
+  will-change: transform;
+}
+
 .hd-cut {
   position: absolute;
   left: 0;
@@ -488,31 +535,6 @@ body:has(.hd) {
   object-position: top;
 }
 
-.hd-flash {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: #fff;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.hd-screen-hit {
-  position: absolute;
-  z-index: 9;
-  left: 22.49px;
-  top: 24.65px;
-  width: 894.4px;
-  height: 604.7px;
-  cursor: pointer;
-  display: none;
-}
-
-.hd.is-case .hd-screen-hit {
-  display: block;
-  pointer-events: auto;
-}
-
 /* ------------------------------------------------------------------ viewport pinned UI */
 
 .hd-ui {
@@ -656,7 +678,7 @@ body:has(.hd) {
   right: calc(32 * var(--n));
   top: calc(98 * var(--n));
   width: calc(348 * var(--n));
-  height: calc(182 * var(--n));
+  height: calc(216 * var(--n));
   padding: calc(26 * var(--n)) calc(34 * var(--n)) 0 calc(44 * var(--n));
   background: #fff;
   color: var(--ink);
@@ -751,6 +773,37 @@ body:has(.hd) {
   color: rgba(255, 255, 255, 0.7);
 }
 
+.hd-link {
+  margin: calc(9 * var(--n)) 0 0;
+  font-size: calc(14 * var(--n));
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.hd-link a {
+  font-weight: 700;
+  color: var(--green-700);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A larger target than the text itself. */
+.hd-link a::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(46 * var(--n));
+}
+
+.hd.is-case .hd-link a {
+  pointer-events: auto;
+}
+
+.hd-link a:focus-visible {
+  outline: 2px solid var(--green-700);
+  outline-offset: 3px;
+}
+
 /* One mark per project, with the current one longer. */
 .hd-progress {
   position: absolute;
@@ -790,6 +843,15 @@ body:has(.hd) {
 }
 
 @media (max-width: 820px) {
+  .hd-link {
+    margin-top: 10px;
+    font-size: 14px;
+  }
+
+  .hd-link a::after {
+    height: 46px;
+  }
+
   .hd-progress {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 2vh);
   }
