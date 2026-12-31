@@ -6,19 +6,11 @@ import { useElasticBadge } from './useElasticBadge'
 /** Rendered into the static HTML, then replaced by the visitor's current year. */
 const FALLBACK_YEAR = 2026
 
-type BadgeProps = {
-  /** Lets a mouse or pen hold, swing and stretch the badge. */
-  interactive?: boolean
-}
-
-/** Lanyard with an ID sleeve. The pivot is the top of the strap. */
-export const Badge = forwardRef<HTMLDivElement, BadgeProps>(function Badge(
-  { interactive = false },
-  ref
-) {
+/** Lanyard with an ID sleeve that can be held, swung and stretched. The pivot is the strap top. */
+export const Badge = forwardRef<HTMLDivElement>(function Badge(_props, ref) {
   const [year, setYear] = useState(FALLBACK_YEAR)
   const calm = useMotionPaused()
-  const { rootRef, rigRef, strapRef, bodyRef, handlers } = useElasticBadge(interactive, calm)
+  const { rootRef, rigRef, strapRef, bodyRef, handlers } = useElasticBadge(calm)
 
   // The page is prerendered, so the year is read in the browser rather than at build time.
   useEffect(() => {

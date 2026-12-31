@@ -119,7 +119,7 @@ export function Haldoren() {
       ticketHeight = ticketRef.current?.offsetHeight ?? 182
       descHeight = descRef.current?.offsetHeight ?? 0
       root.style.setProperty('--th', `${ticketHeight}px`)
-      root.style.setProperty('--mbs', String((view.width * 0.27) / 582))
+      root.style.setProperty('--mbs', String((mBadgeRef.current?.parentElement?.offsetWidth ?? 156) / 582))
     }
 
     const pose = computePose(mode, view, { ticketHeight, descHeight })
@@ -781,8 +781,10 @@ export function Haldoren() {
 
     const onTouchStart = (event: TouchEvent) => {
       const touch = event.touches[0]
+      // A finger on the badge drags the badge, not the page.
+      const onBadge = event.target instanceof Element && event.target.closest('.hd-hit') !== null
       touchStart =
-        touch && event.touches.length === 1
+        touch && event.touches.length === 1 && !onBadge
           ? { x: touch.clientX, y: touch.clientY, atTop: atTop() }
           : null
     }
@@ -884,7 +886,7 @@ export function Haldoren() {
               variant="frame"
             />
             <img ref={cutRef} className="hd-cut" src={ASSETS.cut} alt="" decoding="async" />
-            <Badge ref={badgeRef} interactive />
+            <Badge ref={badgeRef} />
             <div ref={scriptRef} className={`hd-script ${preClass}`} aria-hidden="true">
               {IDENTITY.role}
             </div>
