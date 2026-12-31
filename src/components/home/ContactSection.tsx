@@ -18,7 +18,7 @@ export function ContactSection() {
             <div>
               <dt>Phone</dt>
               <dd>
-                <a href="tel:+233547273952">+233 54 727 3952</a>
+                <a href="tel:+447564452789">+44 7564 452789</a>
               </dd>
             </div>
             <div>
