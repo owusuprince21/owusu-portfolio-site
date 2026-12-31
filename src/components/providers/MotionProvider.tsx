@@ -52,7 +52,7 @@ export function useMotionPaused(): boolean {
 }
 
 /** Fixed control that lets visitors stop all moving background and decorative effects. */
-export function MotionToggle() {
+export function MotionToggle({ className = 'bottom-4 left-4' }: { className?: string }) {
   const { paused, toggle } = useContext(MotionContext)
 
   return (
@@ -62,7 +62,7 @@ export function MotionToggle() {
       aria-pressed={paused}
       aria-label="Pause animations"
       title={paused ? 'Animations paused. Select to resume.' : 'Pause animations'}
-      className="focus-outline fixed bottom-4 left-4 z-[60] flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-dark-card text-dark-text transition-colors duration-200 hover:bg-white/10"
+      className={`focus-outline fixed ${className} z-[60] flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-dark-card text-dark-text transition-colors duration-200 hover:bg-white/10`}
     >
       {paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}
     </button>

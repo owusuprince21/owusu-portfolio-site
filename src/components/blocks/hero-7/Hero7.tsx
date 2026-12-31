@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Download, Github, Linkedin, Mail } from 'lucide-react'
+import { Github, Linkedin, Mail } from 'lucide-react'
 import { FaXTwitter, FaWhatsapp } from 'react-icons/fa6'
 import BlurText from '@/components/BlurText'
 import TextType from '@/components/TextType'
@@ -88,15 +88,6 @@ export function Hero7() {
 
   const scrollToContact = () => {
     scrollToWithSmoother('#contact', 72)
-  }
-
-  const handleResumeDownload = () => {
-    const link = document.createElement('a')
-    link.href = '/resume.pdf'
-    link.download = 'Prince_Owusu_Resume.pdf'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
   }
 
   const socialLinks = [
@@ -227,25 +218,6 @@ export function Hero7() {
 
             <FadeContent duration={700} delay={450}>
               <div className="mx-auto flex w-full max-w-sm flex-col gap-5 sm:max-w-none sm:flex-row sm:gap-4 lg:mx-0 lg:justify-start">
-                <ElectricBorder
-                  color="#60a5fa"
-                  speed={0.9}
-                  chaos={0.06}
-                  borderRadius={999}
-                  compact={isMobile}
-                  className="w-full sm:w-auto"
-                >
-                  <motion.button
-                    onClick={handleResumeDownload}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    className="focus-outline flex w-full items-center justify-center gap-2 rounded-full bg-primary-600 px-8 py-3 font-medium text-white transition-colors duration-200 hover:bg-primary-700 sm:w-auto"
-                  >
-                    <Download size={18} />
-                    Download Resume
-                  </motion.button>
-                </ElectricBorder>
-
                 <ElectricBorder
                   color="#e879f9"
                   speed={0.85}
