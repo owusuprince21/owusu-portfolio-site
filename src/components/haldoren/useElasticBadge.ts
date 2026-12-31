@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
-import { FRAME_W } from './pose'
 
 /** Rest geometry in badge pixels. Must match .hd-strap and .hd-body in haldoren.css. */
 const PIVOT_X = 288
@@ -7,6 +6,8 @@ const STRAP_LENGTH = 290
 
 /** How far the strap can give, in badge pixels. Resistance grows towards the limit. */
 const MAX_STRETCH = 380
+/** The badge is far smaller on phones, so the strap may always give this many screen pixels. */
+const MIN_REACH_PX = 170
 const MAX_SLACK = 110
 const MAX_ANGLE = 1.25
 
@@ -35,10 +36,10 @@ function resist(distance: number, limit: number): number {
 }
 
 /**
- * Lets a mouse or pen hold the badge, swing it and pull the strap. On release it springs back.
+ * Lets a mouse, pen or finger hold the badge, swing it and pull the strap. On release it springs back.
  * With `calm` set the badge still follows the pointer but returns without bouncing.
  */
-export function useElasticBadge(enabled: boolean, calm: boolean) {
+export function useElasticBadge(calm: boolean) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const rigRef = useRef<HTMLDivElement>(null)
   const strapRef = useRef<HTMLDivElement>(null)
@@ -137,17 +138,22 @@ export function useElasticBadge(enabled: boolean, calm: boolean) {
   /** Pointer position relative to the top of the strap, as a length and a hanging angle. */
   const locate = useCallback((clientX: number, clientY: number) => {
     const root = rootRef.current
-    const frame = root?.offsetParent
-    if (!root || !frame) return null
-    const box = frame.getBoundingClientRect()
-    const scale = box.width / FRAME_W
-    const x = (clientX - box.left) / scale - root.offsetLeft - PIVOT_X
-    const y = (clientY - box.top) / scale - root.offsetTop
-    return { length: Math.hypot(x, y), angle: Math.atan2(-x, y) }
+    const parent = root?.offsetParent
+    if (!root || !(parent instanceof HTMLElement)) return null
+    const box = parent.getBoundingClientRect()
+    // Desktop scales the whole scene; phones scale and shift the badge itself, around its pivot.
+    const outer = box.width / parent.offsetWidth
+    const style = getComputedStyle(root)
+    const inner = parseFloat(style.scale) || 1
+    const shift = parseFloat(style.translate) || 0
+    const scale = outer * inner
+    const x = (clientX - box.left - (root.offsetLeft + PIVOT_X + shift) * outer) / scale
+    const y = (clientY - box.top - root.offsetTop * outer) / scale
+    return { length: Math.hypot(x, y), angle: Math.atan2(-x, y), scale }
   }, [])
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!enabled || event.pointerType === 'touch' || event.button !== 0) return
+    if (event.button !== 0 || state.current.held) return
     const at = locate(event.clientX, event.clientY)
     if (!at) return
     event.preventDefault()
@@ -170,7 +176,7 @@ export function useElasticBadge(enabled: boolean, calm: boolean) {
     const at = locate(event.clientX, event.clientY)
     if (!at) return
     const pull = at.length - held.restLength
-    held.stretch = pull >= 0 ? resist(pull, MAX_STRETCH) : -resist(-pull, MAX_SLACK)
+    held.stretch = pull >= 0 ? resist(pull, Math.max(MAX_STRETCH, MIN_REACH_PX / at.scale)) : -resist(-pull, MAX_SLACK)
     const turn = Math.atan2(Math.sin(at.angle - held.restAngle), Math.cos(at.angle - held.restAngle))
     held.angle = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, turn))
   }
@@ -183,7 +189,7 @@ export function useElasticBadge(enabled: boolean, calm: boolean) {
 
   /** A light nudge on hover hints that the badge can be grabbed. */
   const onPointerEnter = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!enabled || calmRef.current || event.pointerType === 'touch' || frameId.current) return
+    if (calmRef.current || event.pointerType === 'touch' || frameId.current) return
     state.current.angle.velocity += event.movementX < 0 ? 0.55 : -0.55
     run()
   }

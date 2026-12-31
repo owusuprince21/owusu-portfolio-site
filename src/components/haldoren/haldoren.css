@@ -17,7 +17,9 @@ html:has(.hd) {
   --mint: #cfeee0;
   --ink: #0d0f0e;
   --n: 1px;
-  --mbs: 0.4;
+  /* Phone badge width. --mbs is the matching scale, set from the measured width. */
+  --mbw: min(40vw, 220px);
+  --mbs: 0.27;
   --th: 182px;
   --glide: 1.6s;
   --ease-glide: cubic-bezier(0.65, 0, 0.35, 1);
@@ -346,6 +348,8 @@ html:has(.hd) {
   width: 262px;
   height: 440px;
   pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
   cursor: grab;
 }
 
@@ -756,7 +760,7 @@ html:has(.hd) {
 
   .hd-mscript {
     position: absolute;
-    right: 6vw;
+    left: 4vw;
     top: calc(12px + 96 * var(--n) + 14vw);
     font-family: var(--font-caveat-brush), 'Caveat Brush', cursive;
     font-size: 15vw;
@@ -772,8 +776,8 @@ html:has(.hd) {
     z-index: -1;
     right: 2vw;
     top: calc(12px + 96 * var(--n) + 9vw);
-    width: 27vw;
-    height: calc(27vw * 1030 / 582);
+    width: var(--mbw);
+    height: calc(var(--mbw) * 1030 / 582);
   }
 
   .hd-mbadge .hd-badge {
@@ -781,7 +785,7 @@ html:has(.hd) {
     left: 0;
     top: 0;
     scale: var(--mbs);
-    translate: calc(-288px + 13.5vw) 0;
+    translate: calc(-288px + var(--mbw) / 2) 0;
   }
 
   .hd-hint {
