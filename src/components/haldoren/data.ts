@@ -26,12 +26,18 @@ export const ASSETS = {
   badge: '/haldoren/badge.webp',
 } as const
 
-/**
- * Optional camera clip from the hero frame to the laptop frame. The original clip starts on a
- * different person, so it stays off until a clip that starts on the current hero photo exists.
- * Without it the dive uses a scaled cross fade.
- */
-export const TRANSITION_CLIP: string | null = null
+/** Layers of the hero photo for the move that hands the laptop over to the visitor. */
+export const PRESENT = {
+  room: '/haldoren/hero-room.webp',
+  sky: '/haldoren/hero-sky.webp',
+  person: '/haldoren/hero-person.webp',
+  deck: '/haldoren/hero-laptop-deck.webp',
+  lid: '/haldoren/hero-laptop-lid.webp',
+  fingers: '/haldoren/hero-fingers.webp',
+} as const
+
+/** The free floating laptop turning round and landing square to the camera. */
+export const TURN_CLIP = '/haldoren/laptop-turn.mp4'
 
 export type CaseStudy = {
   id: string
