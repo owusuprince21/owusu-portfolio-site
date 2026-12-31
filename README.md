@@ -41,7 +41,6 @@ cp .env.local.example .env.local
 | Variable | Description |
 |---|---|
 | `NEXT_PUBLIC_COFFEE_URL` | Buy Me a Coffee link |
-| `GUARDIAN_API_KEY` | Optional — powers the `/blog` news feed |
 
 ## Managing Projects
 
@@ -79,7 +78,6 @@ pnpm type-check   # TypeScript check
    | Variable | Needed for |
    |---|---|
    | `RESEND_API_KEY` | Contact form |
-   | `GUARDIAN_API_KEY` | News page |
    | `CONTACT_TO_EMAIL` | Optional, where contact messages go |
    | `CONTACT_FROM_EMAIL` | Optional, sender verified in Resend |
    | `NEXT_PUBLIC_COFFEE_URL` | Optional, read at build time |

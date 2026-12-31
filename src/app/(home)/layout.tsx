@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Anton, Caveat_Brush, Inter_Tight } from 'next/font/google'
+import { Anton, Mr_Dafoe, Inter_Tight } from 'next/font/google'
 import { MotionProvider } from '@/components/providers/MotionProvider'
 import '@/components/haldoren/haldoren.css'
 import '@/components/home/home.css'
@@ -10,11 +10,11 @@ const interTight = Inter_Tight({
   variable: '--font-inter-tight',
 })
 
-const caveatBrush = Caveat_Brush({
+const mrDafoe = Mr_Dafoe({
   subsets: ['latin'],
   weight: '400',
   display: 'swap',
-  variable: '--font-caveat-brush',
+  variable: '--font-signature',
 })
 
 const anton = Anton({
@@ -26,7 +26,7 @@ const anton = Anton({
 
 export default function HomeLayout({ children }: { children: ReactNode }) {
   return (
-    <div className={`${interTight.variable} ${caveatBrush.variable} ${anton.variable}`}>
+    <div className={`${interTight.variable} ${mrDafoe.variable} ${anton.variable}`}>
       <MotionProvider>
         {children}
       </MotionProvider>

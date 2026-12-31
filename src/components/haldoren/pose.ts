@@ -12,6 +12,10 @@ const LAPTOP_BOTTOM = 762
 const MOBILE_HERO_SPAN = 780
 const MOBILE_HERO_CENTER = 755
 
+/** Right end and width of the signature beside the phone hand, in frame units. */
+const SIGNATURE_END = 412
+const SIGNATURE_WIDTH = 362
+
 export type Mode = 'hero' | 'case'
 
 export type Pose = { x: number; y: number; s: number }
@@ -70,6 +74,7 @@ export type HeroFit = {
   badgeLeft: number
   badgeTop: number
   scriptLeft: number
+  scriptScale: number
 }
 
 /** Keeps the wordmark, badge and handwriting inside the visible part of the frame (desktop hero). */
@@ -85,6 +90,8 @@ export function fitHero(pose: Pose, view: Viewport): HeroFit {
     wmWidth: vr - vl - 1.2 * pad,
     badgeLeft: Math.min(986, vr - pad - 417),
     badgeTop: Math.min(-165, visibleBottom - 56 / s - 935),
-    scriptLeft: vl + pad + 70,
+    // The signature ends just before the hand that holds the phone, and shrinks to fit.
+    scriptLeft: Math.max(vl + pad, SIGNATURE_END - SIGNATURE_WIDTH),
+    scriptScale: Math.min(1, (SIGNATURE_END - vl - pad) / SIGNATURE_WIDTH),
   }
 }

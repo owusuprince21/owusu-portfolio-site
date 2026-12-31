@@ -4,6 +4,8 @@ const nextConfig = {
   output: 'standalone',
   async redirects() {
     return [
+      // The news page was removed. Old links land on the home page.
+      { source: '/blog/:path*', destination: '/', permanent: true },
       {
         source: '/:path*',
         has: [{ type: 'host', value: 'www.prince-owusu.online' }],
@@ -18,8 +20,6 @@ const nextConfig = {
       { protocol: 'https', hostname: 'images.pexels.com' },
       { protocol: 'https', hostname: 'localhost' },
       { protocol: 'https', hostname: '127.0.0.1' },
-      { protocol: 'https', hostname: 'i.guim.co.uk' },
-      { protocol: 'https', hostname: 'media.guim.co.uk' },
     ],
   },
   serverExternalPackages: ['@keystatic/core', '@keystatic/next'],

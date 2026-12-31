@@ -113,7 +113,6 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
   const wmRef = useRef<SVGSVGElement>(null)
   const mWmRef = useRef<SVGSVGElement>(null)
   const scriptRef = useRef<HTMLDivElement>(null)
-  const mScriptRef = useRef<HTMLDivElement>(null)
   const badgeRef = useRef<HTMLDivElement>(null)
   const mBadgeRef = useRef<HTMLDivElement>(null)
   const tagRefs = useRef<(HTMLElement | null)[]>([])
@@ -162,6 +161,9 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     let ticketHeight = 182
     let descHeight = 0
     if (mob) {
+      // Small screens place the signature in the stylesheet.
+      scriptRef.current?.style.removeProperty('left')
+      scriptRef.current?.style.removeProperty('--fit')
       ticketHeight = ticketRef.current?.offsetHeight ?? 182
       descHeight = descRef.current?.offsetHeight ?? 0
       root.style.setProperty('--th', `${ticketHeight}px`)
@@ -183,7 +185,10 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
         wm.style.left = `${fit.wmLeft}px`
         wm.style.width = `${fit.wmWidth}px`
       }
-      if (script) script.style.left = `${fit.scriptLeft}px`
+      if (script) {
+        script.style.left = `${fit.scriptLeft}px`
+        script.style.setProperty('--fit', String(fit.scriptScale))
+      }
       if (badge) {
         badge.style.left = `${fit.badgeLeft}px`
         badge.style.top = `${fit.badgeTop}px`
@@ -204,7 +209,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
   /* ---------------------------------------------------------------- hero pieces */
 
   const wordmarks = useCallback(() => present([wmRef.current, mWmRef.current]), [])
-  const scripts = useCallback(() => present([scriptRef.current, mScriptRef.current]), [])
+  const scripts = useCallback(() => present([scriptRef.current]), [])
   const badges = useCallback(() => present([badgeRef.current, mBadgeRef.current]), [])
 
   const startSway = useCallback(() => {
@@ -1159,7 +1164,18 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
               </div>
               <Badge ref={badgeRef} />
               <div ref={scriptRef} className={`hd-script ${preClass}`} aria-hidden="true">
-                {IDENTITY.role}
+                <svg viewBox="-8 0 386 190" fill="none">
+                  <path id="hd-script-arc" d="M4 134Q181 42 358 134" />
+                  <text textAnchor="middle">
+                    <textPath href="#hd-script-arc" startOffset="50%">
+                      {IDENTITY.role}
+                    </textPath>
+                  </text>
+                  <path
+                    className="hd-script-stroke"
+                    d="M30 160Q181 84 338 150Q190 96 84 158Q184 112 272 146"
+                  />
+                </svg>
               </div>
               <video
                 ref={transRef}
@@ -1201,9 +1217,6 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
               className={`hd-mwm hd-m ${preClass}`}
               variant="mobile"
             />
-            <div ref={mScriptRef} className={`hd-mscript hd-m ${preClass}`} aria-hidden="true">
-              {IDENTITY.role}
-            </div>
             <div className="hd-mbadge hd-m">
               <Badge ref={mBadgeRef} />
             </div>

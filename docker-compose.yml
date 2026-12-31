@@ -13,7 +13,6 @@ services:
       - "3000"
     environment:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      GUARDIAN_API_KEY: ${GUARDIAN_API_KEY:-}
       CONTACT_TO_EMAIL: ${CONTACT_TO_EMAIL:-powusu050@gmail.com}
       CONTACT_FROM_EMAIL: ${CONTACT_FROM_EMAIL:-Portfolio Contact <onboarding@resend.dev>}
       # Set to cf-connecting-ip when the domain is proxied by Cloudflare.
