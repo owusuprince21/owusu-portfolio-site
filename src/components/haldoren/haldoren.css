@@ -178,7 +178,6 @@ body:has(.hd) {
   mask-composite: intersect;
 }
 
-.hd-plate,
 /* Layers of the hero photo, shown only while the laptop is handed over. */
 .hd-room,
 .hd-sky,
@@ -224,6 +223,7 @@ body:has(.hd) {
   will-change: transform;
 }
 
+.hd-plate,
 .hd-cut {
   position: absolute;
   left: 0;
@@ -359,18 +359,30 @@ body:has(.hd) {
 .hd-script {
   position: absolute;
   z-index: 6;
-  left: 90px;
-  top: 148px;
-  font-family: var(--font-caveat-brush), 'Caveat Brush', cursive;
-  font-size: 82px;
-  line-height: 1;
-  color: #fff;
-  letter-spacing: -0.5px;
-  white-space: nowrap;
-  transform: rotate(-8deg);
-  transform-origin: 0 50%;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
+  left: 50px;
+  top: 262px;
+  width: calc(362px * var(--fit, 1));
   pointer-events: none;
+}
+
+.hd-script svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 2px 6px rgba(0, 40, 20, 0.45));
+}
+
+.hd-script text {
+  font-family: var(--font-signature), 'Mr Dafoe', cursive;
+  font-size: 78px;
+  fill: #fff;
+}
+
+/* Pen stroke that follows the arc under the signature. */
+.hd-script-stroke {
+  stroke: #fff;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .hd-badge {
@@ -874,7 +886,6 @@ body:has(.hd) {
   }
 
   .hd-frame .hd-wm,
-  .hd-frame .hd-script,
   .hd-frame .hd-badge {
     display: none;
   }
@@ -926,17 +937,11 @@ body:has(.hd) {
     overflow: visible;
   }
 
-  .hd-mscript {
-    position: absolute;
-    left: 4vw;
-    top: calc(12px + 96 * var(--n) + 14vw);
-    font-family: var(--font-caveat-brush), 'Caveat Brush', cursive;
-    font-size: 15vw;
-    line-height: 1;
-    color: #fff;
-    white-space: nowrap;
-    transform: rotate(-7deg);
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  /* No room left of the hand here, so it sits at the same height on the free side. */
+  .hd-script {
+    --fit: 0.8;
+    left: 822px;
+    top: 262px;
   }
 
   .hd-mbadge {

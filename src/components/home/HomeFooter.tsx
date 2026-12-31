@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { SOCIALS } from './content'
 
@@ -22,7 +21,6 @@ export function HomeFooter() {
               {social.label}
             </a>
           ))}
-          <Link href="/blog">News</Link>
         </nav>
       </div>
     </footer>

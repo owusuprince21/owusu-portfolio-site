@@ -15,8 +15,6 @@ services:
         value: production
       - key: NEXT_PUBLIC_COFFEE_URL
         sync: false
-      - key: GUARDIAN_API_KEY
-        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: CONTACT_TO_EMAIL
