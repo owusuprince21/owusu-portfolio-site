@@ -909,4 +909,7 @@ html:has(.hd) {
     gap: 5px;
     font-size: 11px;
   }
+
+  .hd-case-btn.prev { left: 2.5vw; }
+  .hd-case-btn.next { right: 2.5vw; }
 }
