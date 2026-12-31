@@ -4,8 +4,11 @@
  */
 
 export const PRESENT_MS = 1150
-/** The turning clip fades in over the photographed laptop during the last part of the move. */
-export const HANDOVER = 0.8
+/**
+ * From here the clip fades in over the photographed laptop. It stays on its first frame, which shows
+ * the laptop in the same place, and starts to turn only once it covers the photo completely.
+ */
+export const HANDOVER = 0.9
 
 type Matrix = [number, number, number, number, number, number]
 type Point = [number, number]
@@ -88,14 +91,12 @@ function sample(at: (t: number) => Keyframe): Keyframe[] {
 }
 
 const css = (m: Matrix) => `matrix(${m.map((v) => v.toFixed(5)).join(', ')})`
-/** Fades out while the clip, which shows the same laptop, fades in. */
-const handover = (t: number) => 1 - ease(clamp((t - HANDOVER) / (1 - HANDOVER)))
 
 export const PRESENT_KEYFRAMES = {
   person: sample((t) => ({
     transform: css(person(t)),
     filter: `blur(${(7 * clamp((t - 0.45) / 0.55)).toFixed(2)}px)`,
   })),
-  lid: sample((t) => ({ transform: css(laptop(LID_END, t)), opacity: handover(t) })),
-  deck: sample((t) => ({ transform: css(laptop(DECK_END, t)), opacity: handover(t) })),
+  lid: sample((t) => ({ transform: css(laptop(LID_END, t)) })),
+  deck: sample((t) => ({ transform: css(laptop(DECK_END, t)) })),
 }

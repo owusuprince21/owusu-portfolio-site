@@ -32,8 +32,8 @@ const Particles = dynamic(() => import('@/components/Particles'), { ssr: false }
 
 type Phase = 'hero' | 'diving' | 'case' | 'returning'
 
-const LOCK_MS = 900
-const SWIPE_PX = 40
+const LOCK_MS = 400
+const SWIPE_PX = 24
 /** Scroll distance per project, and the extra pinned distance after the last one, in hero heights. */
 const STEP = 0.46
 const TAIL = 0.22
@@ -57,7 +57,8 @@ function smoothstep(value: number): number {
   const t = Math.min(1, Math.max(0, value))
   return t * t * (3 - 2 * t)
 }
-const WHEEL_MIN = 18
+/** Wheel distance that counts as one scroll. Small enough for a gentle trackpad push. */
+const WHEEL_TRAVEL = 12
 
 /** Ignore upward scrolls at the top for this long after the page was still scrolling. */
 const TOP_SETTLE_MS = 350
@@ -99,6 +100,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
   const plateRef = useRef<HTMLImageElement>(null)
   const cutRef = useRef<HTMLImageElement>(null)
   const transRef = useRef<HTMLVideoElement>(null)
+  const roomRef = useRef<HTMLImageElement>(null)
   const skyRef = useRef<HTMLImageElement>(null)
   const personRef = useRef<HTMLImageElement>(null)
   const fingersRef = useRef<HTMLImageElement>(null)
@@ -258,6 +260,8 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
       )
     )
     await Promise.all(drops.map(settled))
+    // Visitors may already be on their way back into the laptop.
+    if (heroOutRef.current.length > 0) return
     drops.forEach((animation) => animation?.cancel())
     wordmarks().forEach(clearAnimations)
     scripts().forEach(clearAnimations)
@@ -341,7 +345,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     Promise.all([...done, ...drops].map(settled)).then(() => {
       done.forEach((animation) => animation.cancel())
       drops.forEach((animation) => animation?.cancel())
-      startSway()
+      if (heroOutRef.current.length === 0) startSway()
     })
   }, [badges, scripts, startSway, wordmarks])
 
@@ -482,6 +486,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     place(target())
     setPhase('case')
     plateRef.current?.style.setProperty('visibility', 'hidden')
+    clearAnimations(cutRef.current)
     cutRef.current?.style.setProperty('opacity', '0')
     // A previous return to the hero leaves a finished fade-out on the screen; drop it first.
     clearAnimations(screenRef.current)
@@ -491,7 +496,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
 
     caseIn(true)
 
-    await wait(rm ? 0 : 400)
+    await wait(rm ? 0 : 120)
     setBusy(false)
     stopGlide()
     follow()
@@ -534,6 +539,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
       lidRef.current,
       deckRef.current,
       skyRef.current,
+      roomRef.current,
     ])
     const ready = transReadyRef.current && actors.every((layer) => layer.complete)
     if (rm || !ready) await wait(rm ? 0 : 330)
@@ -584,14 +590,22 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     if (casePlate) casePlate.style.opacity = '0.002'
     await nextFrames(1)
     plateRef.current?.style.setProperty('visibility', 'hidden')
+    // A finished fade from an earlier return would keep this copy of the person visible.
+    clearAnimations(cutRef.current)
     cutRef.current?.style.setProperty('opacity', '0')
 
     const run = (element: Element | null, keyframes: Keyframe[]) =>
       play(element, keyframes, { duration: PRESENT_MS, easing: 'linear' }, false)
     run(personRef.current, PRESENT_KEYFRAMES.person)
     run(fingersRef.current, PRESENT_KEYFRAMES.person)
-    run(lidRef.current, PRESENT_KEYFRAMES.lid)
+    const lidMove = run(lidRef.current, PRESENT_KEYFRAMES.lid)
     run(deckRef.current, PRESENT_KEYFRAMES.deck)
+    run(roomRef.current, [
+      { opacity: 1 },
+      { opacity: 1, offset: 0.6 },
+      { opacity: 0, offset: 0.95 },
+      { opacity: 0 },
+    ])
     run(skyRef.current, [
       { opacity: 0 },
       { opacity: 0, offset: 0.2 },
@@ -602,12 +616,15 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     applyPose('case')
 
     await wait(PRESENT_MS * HANDOVER)
-    play(
-      clip,
-      [{ opacity: 0 }, { opacity: 1 }],
-      { duration: PRESENT_MS * (1 - HANDOVER), easing: 'linear' },
-      false
+    await settled(
+      play(
+        clip,
+        [{ opacity: 0 }, { opacity: 1 }],
+        { duration: PRESENT_MS * (1 - HANDOVER), easing: 'linear' },
+        false
+      )
     )
+    await settled(lidMove)
 
     await new Promise<void>((resolve) => {
       const safety = window.setTimeout(resolve, 4500)
@@ -661,6 +678,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     stopGlide()
     applyPose('case')
     plateRef.current?.style.setProperty('visibility', 'hidden')
+    clearAnimations(cutRef.current)
     cutRef.current?.style.setProperty('opacity', '0')
     for (const layer of [casePlateRef.current, screenRef.current]) {
       clearAnimations(layer)
@@ -696,7 +714,6 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     if (plate) plate.style.removeProperty('visibility')
     clearAnimations(cut)
     if (cut) cut.style.removeProperty('opacity')
-    play(cut, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 150 }, rm)
 
     clearAnimations(casePlate)
     casePlate?.style.removeProperty('opacity')
@@ -709,20 +726,24 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
       { duration: 800, easing: 'cubic-bezier(.65,0,.35,1)' },
       rm
     )
-    clearAnimations(plate)
-    play(
-      plate,
-      [
-        { transform: 'scale(1.12)', filter: 'blur(8px)' },
-        { transform: 'scale(1)', filter: 'blur(0px)' },
-      ],
-      { duration: 900 },
-      rm
-    )
+    // Both layers show the same person, so they have to move as one.
+    for (const layer of [plate, cut]) {
+      clearAnimations(layer)
+      layer?.style.removeProperty('transform-origin')
+      play(
+        layer,
+        [
+          { transform: 'scale(1.12)', filter: 'blur(8px)' },
+          { transform: 'scale(1)', filter: 'blur(0px)' },
+        ],
+        { duration: 900 },
+        rm
+      )
+    }
 
     await wait(rm ? 0 : 250)
-    await heroIn()
-    await wait(rm ? 0 : 750)
+    void heroIn()
+    await wait(rm ? 0 : 650)
     indexRef.current = 0
     setIndexState(0)
     setPhase('hero')
@@ -874,8 +895,8 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     let settle = 0
     /** True once the page has scrolled past the last project. */
     let below = window.scrollY > actions.current.stopFor(lastCase) + 1
-    let lastWheelAt = 0
-    let lastWheelSize = 0
+    /** The wheel gesture in progress: its latest event, distance so far, and whether it was used. */
+    const wheel = { at: 0, size: 0, travel: 0, used: false }
     let lastStepAt = 0
 
     const atTop = () => window.scrollY <= 0
@@ -906,12 +927,20 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
       actions.current.step(down ? 1 : -1)
     }
 
-    /** Tells a new wheel gesture from the fading momentum of the previous one. */
-    const isFreshWheel = (size: number, now: number) => {
-      const fresh = now - lastWheelAt > 380 || (size >= 40 && size >= lastWheelSize)
-      lastWheelAt = now
-      lastWheelSize = size
-      return fresh
+    /** Follows the wheel, and tells a new gesture from the fading momentum of the previous one. */
+    const readWheel = (event: WheelEvent) => {
+      // Some browsers report lines or pages instead of pixels.
+      const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? window.innerHeight : 1
+      const size = Math.abs(event.deltaY) * unit
+      const pause = event.timeStamp - wheel.at
+      const pushed = wheel.used && size >= 40 && size >= wheel.size
+      if (pause > 380 || (pause > 120 && !wheel.used) || pushed) {
+        wheel.travel = 0
+        wheel.used = false
+      }
+      wheel.at = event.timeStamp
+      wheel.size = size
+      wheel.travel += size
     }
 
     /** Keeps the scene right when the page is scrolled past the hero without the dive. */
@@ -933,6 +962,8 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
         below = false
         if (phaseRef.current === 'case' && !jumpingRef.current && !glidingRef.current) {
           lastStepAt = Date.now()
+          // The rest of this gesture is spent, or its momentum would skip the last project.
+          wheel.used = true
           window.scrollTo({ top: last, behavior: 'instant' })
         }
       }
@@ -955,18 +986,23 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.deltaY === 0) return
       const down = event.deltaY > 0
-      const fresh = isFreshWheel(Math.abs(event.deltaY), event.timeStamp)
-      const tail = !fresh && Date.now() - lastStepAt < 2500
+      readWheel(event)
       if (!wants(down)) {
         // Momentum left over from the last step must not carry the page away from the project.
+        const tail = wheel.used && Date.now() - lastStepAt < 2500
         if (tail && Math.abs(window.scrollY - actions.current.stopFor(lastCase)) <= 1) {
           event.preventDefault()
         }
         return
       }
       event.preventDefault()
-      if (!fresh || Math.abs(event.deltaY) < WHEEL_MIN) return
+      if (busyRef.current || glidingRef.current) {
+        wheel.used = true
+        return
+      }
+      if (wheel.used || wheel.travel < WHEEL_TRAVEL) return
       if (!down && Date.now() - viewRef.current.lastScrollAt < TOP_SETTLE_MS) return
+      wheel.used = true
       move(down)
     }
 
@@ -1004,7 +1040,11 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
       const touch = event.touches[0]
       if (!touchStart || !touch || !event.cancelable) return
       const dy = touch.clientY - touchStart.y
-      if (dy === 0) return
+      if (dy === 0) {
+        // At the opening picture there is nothing to scroll natively, so keep the gesture.
+        if (phaseRef.current === 'hero' && atTop()) event.preventDefault()
+        return
+      }
       if (touchStart.done) {
         event.preventDefault()
         return
@@ -1085,7 +1125,7 @@ export function Haldoren({ cases }: { cases: CaseStudy[] }) {
                 decoding="async"
                 fetchPriority="high"
               />
-              <img className="hd-room" src={PRESENT.room} alt="" decoding="async" />
+              <img ref={roomRef} className="hd-room" src={PRESENT.room} alt="" decoding="async" />
               <img ref={skyRef} className="hd-sky" src={PRESENT.sky} alt="" decoding="async" />
               {!motionPaused && (
                 <div className="hd-dust" aria-hidden="true">
