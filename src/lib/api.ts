@@ -33,6 +33,9 @@ export interface ContactMessage {
 
 export const PROJECTS_PAGE_SIZE = 9
 
+/** The contact endpoint refused the message because too many were sent recently. */
+export class RateLimitError extends Error {}
+
 export async function sendContactMessage(payload: ContactMessage) {
   const response = await fetch('/api/contact', {
     method: 'POST',
@@ -41,6 +44,10 @@ export async function sendContactMessage(payload: ContactMessage) {
   })
 
   const data = (await response.json().catch(() => ({}))) as { error?: string }
+
+  if (response.status === 429) {
+    throw new RateLimitError(data.error || 'Too many messages')
+  }
 
   if (!response.ok) {
     throw new Error(data.error || 'Failed to send message')
