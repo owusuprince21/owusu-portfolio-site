@@ -2,6 +2,16 @@
 const nextConfig = {
   // Self contained server bundle for the Docker image.
   output: 'standalone',
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: 'www.prince-owusu.online' }],
+        destination: 'https://prince-owusu.online/:path*',
+        permanent: true,
+      },
+    ]
+  },
   images: {
     unoptimized: true,
     remotePatterns: [

@@ -83,10 +83,10 @@ pnpm type-check   # TypeScript check
    | `CONTACT_TO_EMAIL` | Optional, where contact messages go |
    | `CONTACT_FROM_EMAIL` | Optional, sender verified in Resend |
    | `NEXT_PUBLIC_COFFEE_URL` | Optional, read at build time |
-   | `NEXT_PUBLIC_SITE_URL` | Public address for link previews, read at build time. Defaults to `https://prowusu.duckdns.org` |
+   | `NEXT_PUBLIC_SITE_URL` | Public address for link previews, read at build time. Defaults to `https://prince-owusu.online` |
    | `CLIENT_IP_HEADER` | Set to `cf-connecting-ip` if Cloudflare proxies the domain, so the contact form limit counts each visitor separately |
 
-3. In the **Domains** tab, add your domain with service `web` and port `3000`.
+3. In the **Domains** tab, add `prince-owusu.online` and `www.prince-owusu.online`, both with service `web` and port `3000`. The app redirects `www` to the main address.
 4. Deploy. Redeploy after changing a variable or a domain.
 
 The build downloads Google Fonts, so the server needs internet access while building.

@@ -31,10 +31,11 @@ export function SiteBar() {
           </nav>
         </div>
       </header>
-      {/* Only the hero has looping motion, so the pause control leaves with it. */}
-      {past ? null : (
-        <MotionToggle className="left-1/2 top-3 -translate-x-1/2 min-[821px]:bottom-4 min-[821px]:left-4 min-[821px]:top-auto min-[821px]:translate-x-0" />
-      )}
+      {/*
+        Only the hero has looping motion, so the pause control leaves with it. Small screens have no
+        room for it: motion plays there unless the device asks for reduced motion.
+      */}
+      {past ? null : <MotionToggle className="bottom-4 left-4 max-[820px]:hidden" />}
     </>
   )
 }

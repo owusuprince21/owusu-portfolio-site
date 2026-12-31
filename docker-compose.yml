@@ -6,7 +6,7 @@ services:
       context: .
       args:
         NEXT_PUBLIC_COFFEE_URL: ${NEXT_PUBLIC_COFFEE_URL:-}
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://prowusu.duckdns.org}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://prince-owusu.online}
     restart: unless-stopped
     init: true
     expose:

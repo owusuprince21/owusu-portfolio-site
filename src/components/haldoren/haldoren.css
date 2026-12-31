@@ -22,6 +22,7 @@ html:has(.hd) {
   --mbs: 0.27;
   --th: 182px;
   --glide: 1.6s;
+  --lid: 0;
   --ease-glide: cubic-bezier(0.65, 0, 0.35, 1);
 
   position: relative;
@@ -108,7 +109,7 @@ html:has(.hd) {
 
 .hd-plate,
 .hd-trans,
-.hd-caseplate {
+.hd-laptop-base {
   --o: 0px;
   --ob: 0px;
   -webkit-mask-image:
@@ -166,20 +167,71 @@ html:has(.hd) {
   pointer-events: none;
 }
 
-.hd-caseplate {
+.hd-laptop {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  opacity: 0;
+  /* Invisible in the hero, where it would otherwise cover the badge. */
+  pointer-events: none;
+}
+
+.hd-laptop-base {
   --o: 105.47px;
   --ob: 40.78px;
   position: absolute;
   left: 0;
   top: -105.47px;
-  z-index: 7;
   width: 1440px;
   height: 956.25px;
   max-width: none;
   display: block;
-  opacity: 0;
-  /* Invisible in the hero, where it would otherwise cover the badge. */
+}
+
+/*
+ * The lid folds towards the viewer around the hinge. The photo is taken level with the hinge, and
+ * at this distance the closed lid comes out exactly as wide as the base. --lid runs from 0 to 1.
+ */
+.hd-lid {
+  position: absolute;
+  left: 250.31px;
+  top: 78.05px;
+  width: 940.08px;
+  height: 651.09px;
+  overflow: hidden;
+  border-radius: 30px 30px 5px 5px;
+  transform-origin: 50% 100%;
+  transform: perspective(3850px) rotateX(calc(var(--lid) * -90deg));
+}
+
+.hd-lid > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+/* The display darkens as it turns away from the light. */
+.hd-lid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: calc(var(--lid) * 0.7);
   pointer-events: none;
+}
+
+/* Edge of the closed lid, resting on the base. */
+.hd-lid-edge {
+  position: absolute;
+  left: 155px;
+  top: 718px;
+  width: 1131px;
+  height: 11px;
+  background: #b9bcbd;
+  border-bottom: 2px solid #55595b;
+  border-radius: 7px 7px 0 0;
+  opacity: clamp(0, (var(--lid) - 0.93) * 20, 1);
 }
 
 /* ------------------------------------------------------------------ wordmark, script, badge */
@@ -362,16 +414,14 @@ html:has(.hd) {
 .hd-screen {
   position: absolute;
   z-index: 8;
-  left: 272.8px;
-  top: 102.7px;
+  left: 22.49px;
+  top: 24.65px;
   width: 894.4px;
   height: 604.7px;
   border-radius: 3px;
   background: #000;
   overflow: hidden;
   opacity: 0;
-  /* Invisible in the hero, where it would otherwise cover the badge. */
-  pointer-events: none;
 }
 
 .hd-screen::after {
@@ -388,8 +438,7 @@ html:has(.hd) {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: top;
+  object-fit: contain;
   max-width: none;
   background: #000;
   opacity: 0;
@@ -407,8 +456,8 @@ html:has(.hd) {
 .hd-screen-hit {
   position: absolute;
   z-index: 9;
-  left: 272.8px;
-  top: 102.7px;
+  left: 22.49px;
+  top: 24.65px;
   width: 894.4px;
   height: 604.7px;
   cursor: pointer;
@@ -417,6 +466,7 @@ html:has(.hd) {
 
 .hd.is-case .hd-screen-hit {
   display: block;
+  pointer-events: auto;
 }
 
 /* ------------------------------------------------------------------ viewport pinned UI */
@@ -426,6 +476,7 @@ html:has(.hd) {
   inset: 0;
   z-index: 20;
   pointer-events: none;
+  opacity: calc(1 - var(--lid) * 1.5);
 }
 
 .hd-slot {
@@ -580,8 +631,10 @@ html:has(.hd) {
   margin: 0;
   font-family: var(--font-anton), Anton, sans-serif;
   font-weight: 400;
-  font-size: calc(50 * var(--n));
-  line-height: 1;
+  --fit: min(1, 11.4 / var(--chars));
+  font-size: calc(50 * var(--n) * var(--fit));
+  line-height: calc(50 * var(--n));
+  text-transform: uppercase;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
@@ -597,6 +650,7 @@ html:has(.hd) {
   font-weight: 700;
   font-size: calc(12 * var(--n));
   letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 
 .hd-desc {
@@ -653,10 +707,6 @@ html:has(.hd) {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-}
-
-.hd.is-case .hd-case-btn.dim {
-  opacity: 0.45;
 }
 
 .hd-case-btn.prev { left: calc(95 * var(--n)); }
@@ -803,7 +853,11 @@ html:has(.hd) {
     padding: 22px 26px 16px 36px;
   }
 
-  .hd-ticket h2 { font-size: 38px; }
+  .hd-ticket h2 {
+    --fit: min(1, 16 / var(--chars));
+    font-size: calc(38px * var(--fit));
+    line-height: 38px;
+  }
   .hd-rows div { font-size: 11px; }
   .hd-hole { width: 15px; height: 15px; }
   .hd-hole.a, .hd-hole.b { top: 9px; }
@@ -848,4 +902,14 @@ html:has(.hd) {
     animation: none !important;
     transition: none !important;
   }
+}
+
+@media (max-width: 360px) {
+  .hd-case-btn {
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  .hd-case-btn.prev { left: 2.5vw; }
+  .hd-case-btn.next { right: 2.5vw; }
 }
