@@ -71,7 +71,25 @@ pnpm type-check   # TypeScript check
 
 ## Deployment
 
-Deploy to Vercel. Keystatic admin routes are disabled in production (`NODE_ENV=production`). Content is read from committed YAML files at build time — no external CMS API required.
+### Dokploy
+
+1. Create a **Compose** service, connect this repository and choose the `master` branch. The compose path is `./docker-compose.yml`.
+2. In the **Environment** tab, set:
+
+   | Variable | Needed for |
+   |---|---|
+   | `RESEND_API_KEY` | Contact form |
+   | `GUARDIAN_API_KEY` | News page |
+   | `CONTACT_TO_EMAIL` | Optional, where contact messages go |
+   | `CONTACT_FROM_EMAIL` | Optional, sender verified in Resend |
+   | `NEXT_PUBLIC_COFFEE_URL` | Optional, read at build time |
+
+3. In the **Domains** tab, add your domain with service `web` and port `3000`.
+4. Deploy. Redeploy after changing a variable or a domain.
+
+The build downloads Google Fonts, so the server needs internet access while building.
+
+Keystatic admin routes are disabled in production. Projects are read from the YAML files in `content/projects` at build time.
 
 To edit content in production later, connect Keystatic to GitHub ([docs](https://keystatic.com/docs/installation-next-js)).
 

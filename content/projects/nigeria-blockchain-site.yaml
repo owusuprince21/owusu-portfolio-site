@@ -3,7 +3,7 @@ excerpt: Educational and community hub for Nigeria's blockchain ecosystem.
 description: >-
   Built as an informational portal for blockchain enthusiasts in Nigeria. Includes resources,
   community events, blog posts, and integration with learning modules.
-image_url: public/images/projects/p2.png
+image_url: public/images/projects/p2.webp
 tags:
   - Next.js
   - TailwindCSS

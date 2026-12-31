@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Anton, Caveat_Brush, Inter_Tight } from 'next/font/google'
-import { MotionProvider, MotionToggle } from '@/components/providers/MotionProvider'
+import { MotionProvider } from '@/components/providers/MotionProvider'
 import '@/components/haldoren/haldoren.css'
+import '@/components/home/home.css'
 
 const interTight = Inter_Tight({
   subsets: ['latin'],
@@ -28,7 +29,6 @@ export default function HomeLayout({ children }: { children: ReactNode }) {
     <div className={`${interTight.variable} ${caveatBrush.variable} ${anton.variable}`}>
       <MotionProvider>
         {children}
-        <MotionToggle className="left-1/2 top-3 -translate-x-1/2 min-[821px]:bottom-4 min-[821px]:left-4 min-[821px]:top-auto min-[821px]:translate-x-0" />
       </MotionProvider>
     </div>
   )

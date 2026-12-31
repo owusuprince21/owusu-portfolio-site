@@ -4,7 +4,7 @@ description: >-
   Trailer Fie is a modern web platform for discovering and watching movie trailers. The project
   focuses on a clean UI, smooth animations, and fast performance with trailer previews, movie
   highlights, and engaging call-to-action sections.
-image_url: public/images/projects/p6.png
+image_url: public/images/projects/p6.webp
 tags:
   - Next.js
   - TailwindCSS

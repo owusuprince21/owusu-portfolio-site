@@ -1,0 +1,19 @@
+# Dokploy: set the variables in the Environment tab, then add your domain in the
+# Domains tab with service "web" and port 3000. Dokploy adds the routing itself.
+services:
+  web:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_COFFEE_URL: ${NEXT_PUBLIC_COFFEE_URL:-}
+    restart: unless-stopped
+    init: true
+    expose:
+      - "3000"
+    environment:
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      GUARDIAN_API_KEY: ${GUARDIAN_API_KEY:-}
+      CONTACT_TO_EMAIL: ${CONTACT_TO_EMAIL:-powusu050@gmail.com}
+      CONTACT_FROM_EMAIL: ${CONTACT_FROM_EMAIL:-Portfolio Contact <onboarding@resend.dev>}
+    security_opt:
+      - no-new-privileges:true

@@ -3,7 +3,7 @@ excerpt: Real estate showcase platform for modern property listings in Nigeria.
 description: >-
   Dynamic property listing site with search, filters, and image galleries. Built with Next.js
   for fast performance and easy content updates by real estate agents.
-image_url: public/images/projects/p4.png
+image_url: public/images/projects/p4.webp
 tags:
   - Next.js
   - TailwindCSS

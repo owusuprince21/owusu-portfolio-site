@@ -16,12 +16,13 @@ export type Mode = 'hero' | 'case'
 
 export type Pose = { x: number; y: number; s: number }
 
-export type Viewport = { width: number; height: number }
+/** `mobile` follows the CSS media query, which counts the scrollbar while `width` does not. */
+export type Viewport = { width: number; height: number; mobile: boolean }
 
 export type MobileMetrics = { ticketHeight: number; descHeight: number }
 
 export function isMobile(view: Viewport): boolean {
-  return view.width <= MOBILE_MAX
+  return view.mobile
 }
 
 /** Viewport unit in pixels. Desktop scales with the smaller axis, phones with 430px width. */

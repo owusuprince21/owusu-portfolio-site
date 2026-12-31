@@ -3,7 +3,7 @@ excerpt: Discover premium vehicles with transparent pricing
 description: >-
   A car auction platform offering a wide range of vehicles with real-time availability and
   booking. Features include user reviews, pricing transparency, and a seamless reservation process.
-image_url: public/images/projects/p3.png
+image_url: public/images/projects/p3.webp
 tags:
   - Next.js
   - Django
